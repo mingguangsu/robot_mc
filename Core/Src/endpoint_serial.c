@@ -11,7 +11,7 @@
 #include "endpoint_defs.h"
 #include "main.h"
 #include "user_config.h"
-#include "usb_pwr.h"
+
 
 typedef enum{
 	EP_RX_IDLE,
@@ -96,10 +96,6 @@ bool endpoint_serial_feed(uint8_t byte){
 }
 
 static void ep_send_frame(const uint8_t *payload, uint16_t len){
-	/* USB 可能在处理和应答之间掉线；console_write_raw() 此时会退回 USART3，
-	 * 二进制帧会污染 ASCII 菜单 */
-	if(bDeviceState != CONFIGURED){return;}
-
 	uint8_t header[2];
 	header[0] = EP_FRAME_PREFIX;
 	header[1] = (uint8_t)len;
@@ -117,19 +113,7 @@ static void ep_send_frame(const uint8_t *payload, uint16_t len){
 }
 
 void endpoint_serial_poll(void){
-	/* SLCAN 模式下 CDC 归 CANable 所有，0xAA 帧不解析也不应答 */
-	if(usb_proto_active() == USB_PROTO_SLCAN){
-		req_pending = 0;
-		return;
-	}
 	if(!req_pending){return;}
-	if(bDeviceState != CONFIGURED){
-		/* USB 在请求和应答之间断开了：丢掉请求，别把二进制响应
-		 * 退回到 USART3 控制台上 */
-		req_pending = 0;
-		return;
-	}
-
 	/* 先做快照再清标志：清标志之后中断才可能写 req_buf，这里读的
 	 * 始终是稳定的一份。代价只是一次 64 字节以内的 memcpy */
 	__asm volatile ("" ::: "memory");

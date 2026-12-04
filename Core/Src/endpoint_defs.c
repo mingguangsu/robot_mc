@@ -14,7 +14,6 @@
 #include "timing.h"
 #include "main.h"
 #include "cogging.h"
-#include "slcan.h"
 #include "scope.h"
 
 const char endpoint_json[] =
@@ -1491,37 +1490,37 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 		}
 		case EP_TELEMETRY_CAN_TEC: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u8(out, (uint8_t)((FDCAN2->ECR & FDCAN_ECR_TEC)))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u8(out, (uint8_t)(motor_can_tec()))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_CAN_REC: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u8(out, (uint8_t)(((FDCAN2->ECR & FDCAN_ECR_REC) >> 8)))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u8(out, (uint8_t)(motor_can_rec()))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_CAN_LEC: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u8(out, (uint8_t)((FDCAN2->PSR & FDCAN_PSR_LEC)))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u8(out, (uint8_t)(motor_can_lec()))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_SLCAN_RX_FRAMES: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u32(out, (uint32_t)(slcan_rx_frames()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u32(out, (uint32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_SLCAN_TX_FRAMES: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u32(out, (uint32_t)(slcan_tx_frames()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u32(out, (uint32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_SLCAN_DROPPED: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u32(out, (uint32_t)(slcan_dropped()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u32(out, (uint32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_SLCAN_BAUD_REJECT: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_u32(out, (uint32_t)(slcan_baud_reject()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_u32(out, (uint32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_TELEMETRY_ENCODER_PPAIRS: {
@@ -1941,17 +1940,17 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 		}
 		case EP_SYSTEM_USB_PROTO: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_i32(out, (int32_t)(usb_proto_active()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_i32(out, (int32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_SYSTEM_SLCAN_STATE: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_i32(out, (int32_t)(slcan_state()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_i32(out, (int32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_SYSTEM_SLCAN_HOST_ID: {
 			if(op != EP_OP_READ){return EP_ERR_READ_ONLY;}
-			if(!ep_put_i32(out, (int32_t)(slcan_host_id()))){return EP_ERR_BAD_LEN;}
+			if(!ep_put_i32(out, (int32_t)(0))){return EP_ERR_BAD_LEN;}
 			return EP_OK;
 		}
 		case EP_SYSTEM_CAN_BAUD_ACTIVE: {

@@ -11,7 +11,7 @@
 #include "user_config.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include "usart.h"
+#include "main.h"
 #include "math_ops.h"
 
 /* Queue a calibration milestone message for the main loop.

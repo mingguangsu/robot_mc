@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>SVPWM 过调制 II 区 — 顶点驻留 + 角度修正</title>
+<style>
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: #1a1a2e; color: #e0e0e0;
+         margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+  h1 { color: #ff6b6b; margin-bottom: 5px; }
+  .subtitle { color: #aaa; font-size: 14px; margin-bottom: 20px; max-width: 900px; text-align: center; line-height: 1.6; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+  .panel { background: #16213e; border: 1px solid #0f3460; border-radius: 10px; padding: 15px; }
+  .panel h3 { margin: 0 0 10px 0; color: #e94560; text-align: center; }
+  canvas { display: block; }
+  .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 12px; font-size: 12px; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend .swatch { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<h1>SVPWM 过调制 II 区 — 顶点驻留 + 角度修正</h1>
+<p class="subtitle">
+  过调制 II 区 (Holtz M = 0.952~1.0, 内切圆标幺 m ≈ 1.05~1.1547)：<br>
+  目标圆已<strong>完全超出六边形内切圆</strong>，单纯等比缩比已不够。需要做<strong>角度修正</strong>：<br>
+  让矢量在六边形<strong>顶点驻留</strong>一段角度 → 沿六边形<strong>边快速扫过</strong> → 下一个顶点驻留。<br>
+  下图以调制深度 m = 1.12 为例（驻留角 α<sub>h</sub> ≈ 18°，即每个顶点驻留 36° 电角度）。
+</p>
+
+<div class="row">
+  <div class="panel">
+    <h3>图1: α-β 轨迹 (粗线 = 驻留点, 细线 = 扫过边, 虚线 = 目标圆)</h3>
+    <canvas id="c1" width="620" height="620"></canvas>
+  </div>
+  <div class="panel">
+    <h3>图2: 角度映射 θ* → θ (非线性压缩)</h3>
+    <canvas id="c2" width="620" height="620"></canvas>
+  </div>
+</div>
+
+<div class="row" style="margin-top:15px">
+  <div class="panel">
+    <h3>图3: |V| vs 参考角度 θ* (展开图, 平顶 = 顶点驻留)</h3>
+    <canvas id="c3" width="780" height="400"></canvas>
+  </div>
+</div>
+
+<div class="row" style="margin-top:15px">
+  <div class="panel">
+    <h3>图4: 三相调制波 (以 A 相为例, 对比三种调制深度)</h3>
+    <canvas id="c4" width="780" height="400"></canvas>
+  </div>
+</div>
+
+<div class="legend">
+  <span><span class="swatch" style="background: #4a9eff"></span> 线性区 m=1.0 (正弦)</span>
+  <span><span class="swatch" style="background: #f0a030; border: 1px dotted #f0a030;"></span> 目标圆 m=1.12 (指令)</span>
+  <span><span class="swatch" style="background: #ff4444"></span> 实际轨迹 (驻留+扫边)</span>
+  <span><span class="swatch" style="background: #ff0"></span> 顶点驻留点 (大圆点)</span>
+  <span><span class="swatch" style="background: #ff8c00"></span> 过调制 I 区波形</span>
+  <span><span class="swatch" style="background: #ff4444"></span> 过调制 II 区波形</span>
+  <span><span class="swatch" style="background: #888"></span> 六阶梯波 (极限)</span>
+</div>
+
+<script>
+// ── Global parameters ──
+const Vdc = 200;                      // pixel units for Vdc
+const R_inscribed = Vdc / Math.sqrt(3);   // ≈ 115.47
+const R_vertex    = 2 * Vdc / 3;          // ≈ 133.33
+
+// Overmodulation II parameters
+const m_target = 1.12;                    // in "inscribed=1" units
+const R_target = R_inscribed * m_target;  // ≈ 129.3 (very close to vertex at 133.3)
+
+// Holtz M = m / (2/sqrt(3)) = m / 1.1547
+const M_holtz = m_target / (2/Math.sqrt(3));  // ≈ 0.970 (deep in II region)
+
+// Hold angle: at M=0.952, α_h = 0; at M=1.0, α_h = 30° (half-sector)
+// α_h = 30° * (M - 0.952) / (1 - 0.952)
+const M_I_II = 0.952;  // Holtz I/II boundary
+const alpha_h_deg = Math.max(0, 30 * (M_holtz - M_I_II) / (1 - M_I_II));
+const alpha_h = alpha_h_deg * Math.PI / 180;  // rad
+
+// ── Helper functions ──
+function hexRadius(theta) {
+    theta = ((theta % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    const sector = Math.floor(theta / (Math.PI/3));
+    const thetaLocal = theta - sector * (Math.PI/3);
+    const thetaMid = thetaLocal - Math.PI/6;
+    return R_inscribed / Math.cos(thetaMid);
+}
+
+function hexVertices() {
+    const verts = [];
+    for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        verts.push({x: R_vertex * Math.cos(a), y: R_vertex * Math.sin(a)});
+    }
+    return verts;
+}
+
+// ── Overmodulation II: reference angle → output angle mapping ──
+// Within each 60° sector [0, 60°) relative to vertex V_k:
+//   ref angle 0 to α_h:               hold at V_k (output angle = 0)
+//   ref angle α_h to (60° - α_h):     sweep from V_k to V_{k+1} (output angle 0→60°, compressed)
+//   ref angle (60° - α_h) to 60°:     hold at V_{k+1} (output angle = 60°)
+function refAngleToOutput(theta_ref) {
+    // theta_ref in radians, [0, 2π)
+    theta_ref = ((theta_ref % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    const sector = Math.floor(theta_ref / (Math.PI/3)); // 0..5
+    const refLocal = theta_ref - sector * Math.PI/3;    // [0, 60°]
+
+    const sectorWidth = Math.PI/3;  // 60°
+
+    let outLocal;
+    if (refLocal < alpha_h) {
+        // Hold at V_k: output angle = 0
+        outLocal = 0;
+    } else if (refLocal > sectorWidth - alpha_h) {
+        // Hold at V_{k+1}: output angle = sectorWidth
+        outLocal = sectorWidth;
+    } else {
+        // Sweep region: linear mapping from [α_h, 60°-α_h] to [0, 60°]
+        const sweepWidth = sectorWidth - 2*alpha_h;
+        const frac = (refLocal - alpha_h) / sweepWidth;
+        outLocal = frac * sectorWidth;
+    }
+
+    return sector * Math.PI/3 + outLocal;
+}
+
+// Output voltage at reference angle: hex boundary at output angle
+function outputVoltage(theta_ref) {
+    const theta_out = refAngleToOutput(theta_ref);
+    const r = hexRadius(theta_out);
+    return {x: r * Math.cos(theta_out), y: r * Math.sin(theta_out), theta_out: theta_out, r: r};
+}
+
+// Phase voltage from α-β (inverse Clarke, amplitude invariant)
+function abToPhase(vx, vy) {
+    const Va = vx;
+    const Vb = -0.5*vx + (Math.sqrt(3)/2)*vy;
+    const Vc = -0.5*vx - (Math.sqrt(3)/2)*vy;
+    return {a: Va, b: Vb, c: Vc};
+}
+
+// ── Canvas 1: α-β trajectory ──
+(function drawTrajectory() {
+    const canvas = document.getElementById('c1');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const cx = W/2, cy = H/2;
+    const scale = 300 / R_vertex;
+
+    function tx(x) { return cx + x * scale; }
+    function ty(y) { return cy - y * scale; }
+
+    ctx.clearRect(0,0,W,H);
+
+    // Grid
+    ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.4;
+    for (let v = -0.85; v <= 0.85; v += 0.05) {
+        ctx.beginPath(); ctx.moveTo(tx(v), ty(-0.85)); ctx.lineTo(tx(v), ty(0.85)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(tx(-0.85), ty(v)); ctx.lineTo(tx(0.85), ty(v)); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = '#444'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(tx(-0.82), ty(0)); ctx.lineTo(tx(0.82), ty(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx(0), ty(-0.82)); ctx.lineTo(tx(0), ty(0.82)); ctx.stroke();
+    ctx.fillStyle = '#888'; ctx.font = '11px sans-serif';
+    ctx.fillText('Vα', tx(0.79), ty(-0.02));
+    ctx.fillText('Vβ', tx(0.02), ty(0.80));
+
+    // Hexagon
+    const verts = hexVertices();
+    ctx.strokeStyle = '#777'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(tx(verts[0].x), ty(verts[0].y));
+    for (let i = 1; i <= 6; i++) ctx.lineTo(tx(verts[i%6].x), ty(verts[i%6].y));
+    ctx.stroke();
+
+    // Target circle (full)
+    ctx.strokeStyle = '#f0a030'; ctx.lineWidth = 1.8; ctx.setLineDash([5,6]);
+    ctx.beginPath(); ctx.arc(cx, cy, R_target*scale, 0, 2*Math.PI); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Inscribed circle
+    ctx.strokeStyle = '#4a9eff'; ctx.lineWidth = 1.5; ctx.setLineDash([4,5]);
+    ctx.beginPath(); ctx.arc(cx, cy, R_inscribed*scale, 0, 2*Math.PI); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ── Draw reference points on target circle (what FOC commands) ──
+    const Nref = 72;
+    for (let i = 0; i < Nref; i++) {
+        const t = (i/Nref) * 2*Math.PI;
+        const px = R_target * Math.cos(t);
+        const py = R_target * Math.sin(t);
+        ctx.fillStyle = '#f0a03066';
+        ctx.beginPath(); ctx.arc(tx(px), ty(py), 1.5, 0, 2*Math.PI); ctx.fill();
+    }
+
+    // ── Draw actual output trajectory (output at reference angles) ──
+    const Nout = 1440;
+    const outPts = [];
+    for (let i = 0; i <= Nout; i++) {
+        const theta_ref = (i/Nout) * 2*Math.PI;
+        const ov = outputVoltage(theta_ref);
+        outPts.push(ov);
+    }
+
+    // Draw as continuous line
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(tx(outPts[0].x), ty(outPts[0].y));
+    for (let i = 1; i < outPts.length; i++) {
+        ctx.lineTo(tx(outPts[i].x), ty(outPts[i].y));
+    }
+    ctx.stroke();
+
+    // Mark vertex dwell zones vs sweep zones
+    for (let i = 0; i < outPts.length; i += 4) {
+        const p = outPts[i];
+        const theta_ref = (i/Nout) * 2*Math.PI;
+        const sector = Math.floor(theta_ref / (Math.PI/3));
+        const refLocal = theta_ref - sector * (Math.PI/3);
+        const sectorWidth = Math.PI/3;
+
+        const isHold = (refLocal < alpha_h || refLocal > sectorWidth - alpha_h);
+        const col = isHold ? '#ffdd00' : '#ff4444';
+        const sz = isHold ? 3.5 : 1.5;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(tx(p.x), ty(p.y), sz, 0, 2*Math.PI); ctx.fill();
+    }
+
+    // Vertices
+    for (let i = 0; i < 6; i++) {
+        const v = verts[i];
+        ctx.fillStyle = '#fff'; ctx.beginPath();
+        ctx.arc(tx(v.x), ty(v.y), 5, 0, 2*Math.PI); ctx.fill();
+        ctx.fillStyle = '#000'; ctx.beginPath();
+        ctx.arc(tx(v.x), ty(v.y), 2.8, 0, 2*Math.PI); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
+        const la = (i*60 - 90) * Math.PI/180;
+        ctx.fillText('V'+(i+1), tx(v.x + 0.035*Math.cos(la)), ty(v.y + 0.035*Math.sin(la))-5);
+    }
+
+    // Direction arrows
+    for (let a = 0; a < 2*Math.PI; a += Math.PI/12) {
+        const ov = outputVoltage(a);
+        const nx = -Math.sin(ov.theta_out), ny = Math.cos(ov.theta_out);
+        ctx.fillStyle = '#ff6b6b';
+        ctx.beginPath();
+        ctx.moveTo(tx(ov.x+nx*0.018), ty(ov.y+ny*0.018));
+        ctx.lineTo(tx(ov.x-nx*0.012+ny*0.008), ty(ov.y-ny*0.012-nx*0.008));
+        ctx.lineTo(tx(ov.x-nx*0.012-ny*0.008), ty(ov.y-ny*0.012+nx*0.008));
+        ctx.closePath(); ctx.fill();
+    }
+
+    // Legend
+    ctx.fillStyle = '#ffdd00'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('顶点驻留 (hold)', tx(0.22), ty(0.44));
+    ctx.fillStyle = '#ff4444';
+    ctx.fillText('沿边快速扫过 (sweep)', tx(0.08), ty(0.50));
+    ctx.fillStyle = '#f0a030';
+    ctx.fillText('目标圆 (FOC指令)', tx(0.23), ty(0.56));
+})();
+
+// ── Canvas 2: Angle mapping θ* → θ ──
+(function drawAngleMapping() {
+    const canvas = document.getElementById('c2');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const margin = {t:40, r:30, b:55, l:65};
+    const pw = W - margin.l - margin.r;
+    const ph = H - margin.t - margin.b;
+
+    function px(d) { return margin.l + (d/360)*pw; }
+    function py(d) { return margin.t + ph - (d/360)*ph; }
+
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#16213e'; ctx.fillRect(0,0,W,H);
+
+    // Axes
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t); ctx.lineTo(margin.l, margin.t+ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t+ph); ctx.lineTo(margin.l+pw, margin.t+ph); ctx.stroke();
+
+    ctx.fillStyle = '#aaa'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('参考角度 θ* (FOC 指令) [°]', margin.l+pw/2, H-8);
+    ctx.save(); ctx.translate(14, margin.t+ph/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('实际输出电压角度 θ [°]', 0, 0); ctx.restore();
+
+    // Grid
+    ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.5;
+    for (let d = 0; d <= 360; d += 30) {
+        ctx.beginPath(); ctx.moveTo(px(d), margin.t); ctx.lineTo(px(d), margin.t+ph); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(margin.l, py(d)); ctx.lineTo(margin.l+pw, py(d)); ctx.stroke();
+    }
+
+    // Ticks
+    ctx.fillStyle = '#888'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
+    for (let d = 0; d <= 360; d += 30) {
+        ctx.fillText(d+'°', px(d), margin.t+ph+16);
+    }
+    ctx.textAlign = 'right';
+    for (let d = 0; d <= 360; d += 30) {
+        ctx.fillText(d+'°', margin.l-8, py(d)+4);
+    }
+
+    // 45° line (identity = no modification)
+    ctx.strokeStyle = '#4a9eff88'; ctx.lineWidth = 1.5; ctx.setLineDash([4,6]);
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t+ph); ctx.lineTo(margin.l+pw, margin.t); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#4a9eff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('θ=θ* (无修正, 线性区)', px(200), py(210));
+
+    // Overmodulation I: proportional scaling (angle preserved)
+    ctx.strokeStyle = '#ff8c0066'; ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t+ph); ctx.lineTo(margin.l+pw, margin.t); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ff8c00'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('过调制I: θ=θ* (角度不变)', px(200), py(225));
+
+    // Overmodulation II: nonlinear mapping
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    const firstSectorEnd = Math.PI/3 * 180/Math.PI;
+    for (let d = 0; d <= 360; d += 0.5) {
+        const theta_ref = d * Math.PI / 180;
+        const theta_out = refAngleToOutput(theta_ref) * 180 / Math.PI;
+        if (d === 0) ctx.moveTo(px(d), py(theta_out));
+        else ctx.lineTo(px(d), py(theta_out));
+    }
+    ctx.stroke();
+
+    // Highlight sectors with vertex labels
+    ctx.fillStyle = '#ff4444'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    for (let s = 0; s < 6; s++) {
+        const base = s * 60;
+        // Hold regions
+        const holdStart = base;
+        const holdEnd = base + alpha_h_deg;
+        const holdEnd2 = base + 60 - alpha_h_deg;
+        const holdStart2 = base + 60;
+
+        // Shade hold regions
+        ctx.fillStyle = '#ffdd0033';
+        ctx.fillRect(px(holdStart), margin.t, px(holdEnd)-px(holdStart), ph);
+        ctx.fillRect(px(holdEnd2), margin.t, px(holdStart2)-px(holdEnd2), ph);
+
+        // Shade sweep region
+        ctx.fillStyle = '#ff444422';
+        ctx.fillRect(px(holdEnd), margin.t, px(holdEnd2)-px(holdEnd), ph);
+
+        ctx.fillStyle = '#ffdd00'; ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('驻留', px((holdStart+holdEnd)/2), margin.t+12);
+        ctx.fillText('驻留', px((holdEnd2+holdStart2)/2), margin.t+12);
+        ctx.fillStyle = '#ff4444';
+        ctx.fillText('扫过', px((holdEnd+holdEnd2)/2), margin.t+12);
+    }
+
+    // Highlight DWELL plateaus
+    for (let s = 0; s < 6; s++) {
+        const vOutAngle = s * 60;
+        const base = s * 60;
+        const holdEnd1 = base + alpha_h_deg;
+        const holdStart2 = base + 60 - alpha_h_deg;
+
+        // Horizontal dwell lines
+        ctx.strokeStyle = '#ffdd00'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(px(base), py(vOutAngle)); ctx.lineTo(px(holdEnd1), py(vOutAngle)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px(holdStart2), py(vOutAngle+60)); ctx.lineTo(px(base+60), py(vOutAngle+60)); ctx.stroke();
+
+        // Circle markers at dwell
+        ctx.fillStyle = '#ffdd00';
+        ctx.beginPath(); ctx.arc(px(base), py(vOutAngle), 5, 0, 2*Math.PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(px(base+60), py(vOutAngle+60), 5, 0, 2*Math.PI); ctx.fill();
+    }
+
+    // Annotation
+    const arrowX = px(alpha_h_deg + 3);
+    const arrowY = py(10);
+    ctx.fillStyle = '#ffdd00'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('αh='+alpha_h_deg.toFixed(0)+'° 驻留', px(alpha_h_deg+2), py(5));
+    ctx.fillText('→ θ 不变 = 顶点角度', px(alpha_h_deg+2), py(20));
+
+    // Title-ish text
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('m='+m_target.toFixed(2)+' (Holtz M='+M_holtz.toFixed(3)+')', margin.l+pw-5, margin.t+20);
+
+    // Legend box
+    ctx.fillStyle = '#111a'; ctx.fillRect(margin.l+5, margin.t+ph-70, 195, 65);
+    ctx.fillStyle = '#ff4444'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('─ 过调制II: θ*→θ 修正', margin.l+15, margin.t+ph-50);
+    ctx.fillStyle = '#4a9eff88';
+    ctx.fillText('┅ θ=θ* (无修正)', margin.l+15, margin.t+ph-32);
+    ctx.fillStyle = '#ffdd0033';
+    ctx.fillText('  黄色区 = 顶点驻留', margin.l+15, margin.t+ph-14);
+})();
+
+// ── Canvas 3: |V| vs θ* (unwrapped) ──
+(function drawFlat() {
+    const canvas = document.getElementById('c3');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const margin = {t:35, r:30, b:50, l:65};
+    const pw = W - margin.l - margin.r;
+    const ph = H - margin.t - margin.b;
+
+    function px(d) { return margin.l + (d/360)*pw; }
+    function py(v) { return margin.t + ph - ((v-0.54)/(0.72-0.54))*ph; }
+
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#16213e'; ctx.fillRect(0,0,W,H);
+
+    // Axes
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t); ctx.lineTo(margin.l, margin.t+ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t+ph); ctx.lineTo(margin.l+pw, margin.t+ph); ctx.stroke();
+
+    ctx.fillStyle = '#aaa'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('参考角度 θ* (°)', margin.l+pw/2, H-8);
+    ctx.save(); ctx.translate(14, margin.t+ph/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('|V| / Vdc', 0, 0); ctx.restore();
+
+    // Y-ticks
+    const Rins = 1/Math.sqrt(3);  // ≈ 0.577
+    const Rver = 2/3;             // ≈ 0.667
+    const Rtar = Rins * m_target; // ≈ 0.647
+
+    ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    for (let v = 0.54; v <= 0.72; v += 0.02) {
+        ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(margin.l, py(v)); ctx.lineTo(margin.l+pw, py(v)); ctx.stroke();
+        ctx.fillText(v.toFixed(2), margin.l - 8, py(v)+4);
+    }
+
+    // X-ticks
+    ctx.fillStyle = '#888'; ctx.textAlign = 'center';
+    for (let d = 0; d <= 360; d += 30) {
+        ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(px(d), margin.t); ctx.lineTo(px(d), margin.t+ph); ctx.stroke();
+        ctx.fillText(d+'°', px(d), margin.t+ph+16);
+    }
+
+    // Reference lines
+    ctx.strokeStyle = '#4a9eff'; ctx.lineWidth = 1.8; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(margin.l, py(Rins)); ctx.lineTo(margin.l+pw, py(Rins)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#f0a030'; ctx.lineWidth = 1.8; ctx.setLineDash([5,6]);
+    ctx.beginPath(); ctx.moveTo(margin.l, py(Rtar)); ctx.lineTo(margin.l+pw, py(Rtar)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.setLineDash([3,7]);
+    ctx.beginPath(); ctx.moveTo(margin.l, py(Rver)); ctx.lineTo(margin.l+pw, py(Rver)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Hexagon boundary (for reference)
+    ctx.strokeStyle = '#666'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const r = hexRadius(d*Math.PI/180) / Vdc;
+        if (d===0) ctx.moveTo(px(d), py(r)); else ctx.lineTo(px(d), py(r));
+    }
+    ctx.stroke();
+
+    // Actual output |V| vs θ*
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const theta_ref = d * Math.PI/180;
+        const ov = outputVoltage(theta_ref);
+        const r = ov.r / Vdc;
+        if (d===0) ctx.moveTo(px(d), py(r)); else ctx.lineTo(px(d), py(r));
+    }
+    ctx.stroke();
+
+    // Shade hold regions (flat tops = vertex dwell)
+    for (let s = 0; s < 6; s++) {
+        const base = s * 60;
+        const holdEnd1 = base + alpha_h_deg;
+        const holdStart2 = base + 60 - alpha_h_deg;
+
+        ctx.fillStyle = '#ffdd0033';
+        ctx.fillRect(px(base), margin.t, px(holdEnd1)-px(base), ph);
+        ctx.fillRect(px(holdStart2), margin.t, px(base+60)-px(holdStart2), ph);
+
+        // Flat top line
+        ctx.strokeStyle = '#ffdd00'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px(base), py(Rver)); ctx.lineTo(px(holdEnd1), py(Rver)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px(holdStart2), py(Rver)); ctx.lineTo(px(base+60), py(Rver)); ctx.stroke();
+    }
+
+    // Labels
+    ctx.fillStyle = '#f0a030'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('目标圆 m='+m_target.toFixed(2), px(2), py(Rtar)-6);
+    ctx.fillStyle = '#4a9eff';
+    ctx.fillText('内切圆 m=1.0', px(2), py(Rins)-6);
+    ctx.fillStyle = '#888';
+    ctx.fillText('六边形顶点 R='+Rver.toFixed(3), px(2), py(Rver)-6);
+
+    // Highlight the flat tops
+    ctx.fillStyle = '#ffdd00'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    const midSector = 30;
+    ctx.fillText('驻留 (平顶)', px(alpha_h_deg/2), py(Rver+0.01));
+    ctx.fillText('扫过', px(midSector), py(Rver-0.01));
+    ctx.fillText('驻留', px(60-alpha_h_deg/2), py(Rver+0.01));
+
+    // Legend
+    ctx.fillStyle = '#111a'; ctx.fillRect(margin.l+5, margin.t+5, 230, 75);
+    ctx.fillStyle = '#ff4444'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('─ 实际 |V| vs θ*', margin.l+15, margin.t+22);
+    ctx.fillStyle = '#666';
+    ctx.fillText('─ 六边形边界 vs 实际角度', margin.l+15, margin.t+38);
+    ctx.fillStyle = '#ffdd00';
+    ctx.fillText('─ 顶点驻留 (|V|=R_vertex 恒定)', margin.l+15, margin.t+54);
+    ctx.fillStyle = '#ffdd0033';
+    ctx.fillText('  黄色区 = 驻留区间', margin.l+15, margin.t+70);
+})();
+
+// ── Canvas 4: Phase voltage waveform ──
+(function drawPhaseVoltage() {
+    const canvas = document.getElementById('c4');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const margin = {t:35, r:30, b:50, l:65};
+    const pw = W - margin.l - margin.r;
+    const ph = H - margin.t - margin.b;
+
+    function px(d) { return margin.l + (d/360)*pw; }
+    // Phase voltage: +/- 0.5 Vdc range → map to [-0.6, 0.6]
+    function py(v) { return margin.t + ph/2 - v/(0.6)*ph/2; }
+
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#16213e'; ctx.fillRect(0,0,W,H);
+
+    // Axes
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t); ctx.lineTo(margin.l, margin.t+ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(margin.l, margin.t+ph/2); ctx.lineTo(margin.l+pw, margin.t+ph/2); ctx.stroke();
+
+    ctx.fillStyle = '#aaa'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('电角度 θ (°)', margin.l+pw/2, H-8);
+    ctx.save(); ctx.translate(14, margin.t+ph/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('A相电压 / Vdc', 0, 0); ctx.restore();
+
+    // Y-ticks
+    ctx.fillStyle = '#888'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    for (let v of [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]) {
+        ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(margin.l, py(v)); ctx.lineTo(margin.l+pw, py(v)); ctx.stroke();
+        ctx.fillText(v.toFixed(1), margin.l-8, py(v)+4);
+    }
+
+    // X-ticks
+    ctx.fillStyle = '#888'; ctx.textAlign = 'center';
+    for (let d = 0; d <= 360; d += 30) {
+        ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(px(d), margin.t); ctx.lineTo(px(d), margin.t+ph); ctx.stroke();
+        ctx.fillText(d+'°', px(d), margin.t+ph+16);
+    }
+
+    // ── Waveform 1: Linear SVPWM (m=1.0, pure sine) ──
+    // Phase A = m * sin(θ), amplitude = Vdc/√3 * m
+    const amp_linear = 1/Math.sqrt(3);  // ≈ 0.577
+    ctx.strokeStyle = '#4a9eff'; ctx.lineWidth = 2.5; ctx.setLineDash([8,4]);
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const v = amp_linear * Math.sin(d * Math.PI/180);
+        if (d===0) ctx.moveTo(px(d), py(v)); else ctx.lineTo(px(d), py(v));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ── Waveform 2: Overmodulation I (T-type, m=1.08) ──
+    // For proportional scaling: θ_out = θ* (angle preserved)
+    // Phase A = Vα (in α-β, Vα is the α component)
+    // Using outputVoltage but for overmodulation I (no angle modification)
+    function ovm1Phase(theta_ref, m) {
+        const R_t = R_inscribed * m;
+        const hr = hexRadius(theta_ref);
+        const r = Math.min(R_t, hr);
+        const vx = r * Math.cos(theta_ref);
+        return vx / Vdc;  // Phase A = Vα (amplitude-invariant Clarke)
+    }
+
+    ctx.strokeStyle = '#ff8c00'; ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const v = ovm1Phase(d*Math.PI/180, 1.08);
+        if (d===0) ctx.moveTo(px(d), py(v)); else ctx.lineTo(px(d), py(v));
+    }
+    ctx.stroke();
+
+    // ── Waveform 3: Overmodulation II (m=1.12) ──
+    function ovm2Phase(theta_ref) {
+        const ov = outputVoltage(theta_ref);
+        return ov.x / Vdc;  // Vα / Vdc
+    }
+
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const v = ovm2Phase(d*Math.PI/180);
+        if (d===0) ctx.moveTo(px(d), py(v)); else ctx.lineTo(px(d), py(v));
+    }
+    ctx.stroke();
+
+    // ── Waveform 4: Six-step (m=1.1547, Holtz M=1.0) ──
+    function sixStepPhase(theta) {
+        theta = ((theta % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+        // In six-step, phase A = +Vdc/2 for 0-180°, -Vdc/2 for 180-360°
+        if (theta < Math.PI) return 0.5;
+        else return -0.5;
+        // Actually more precisely for 120° conduction six-step:
+        // Phase A = +Vdc/2 for 30° to 150°, -Vdc/2 for 210° to 330°
+        // Let me use the 120° conduction version which is more standard
+    }
+
+    function sixStepPhase120(theta) {
+        theta = ((theta % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+        const deg = theta * 180/Math.PI;
+        if (deg >= 30 && deg < 150) return 0.5;
+        if (deg >= 210 && deg < 330) return -0.5;
+        return 0;
+    }
+
+    ctx.strokeStyle = '#aaa'; ctx.lineWidth = 2; ctx.setLineDash([3,5]);
+    ctx.beginPath();
+    for (let d = 0; d <= 360; d += 0.5) {
+        const v = sixStepPhase120(d*Math.PI/180);
+        if (d===0) ctx.moveTo(px(d), py(v)); else ctx.lineTo(px(d), py(v));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Mark ±0.5 Vdc limits
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.setLineDash([2,6]);
+    ctx.beginPath(); ctx.moveTo(margin.l, py(0.5)); ctx.lineTo(margin.l+pw, py(0.5)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(margin.l, py(-0.5)); ctx.lineTo(margin.l+pw, py(-0.5)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('+Vdc/2', px(2), py(0.5)-4);
+    ctx.fillText('-Vdc/2', px(2), py(-0.5)-4);
+
+    // Legend
+    const legX = margin.l + pw - 260;
+    const legY = margin.t + 8;
+    ctx.fillStyle = '#111a'; ctx.fillRect(legX-3, legY-3, 258, 95);
+
+    ctx.fillStyle = '#4a9eff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('┅ 线性区 m=1.0 (纯正弦)', legX+8, legY+18);
+    ctx.fillStyle = '#ff8c00';
+    ctx.fillText('─ 过调制I m=1.08 (T型波)', legX+8, legY+38);
+    ctx.fillStyle = '#ff4444';
+    ctx.fillText('─ 过调制II m='+m_target.toFixed(2)+' (驻留+扫边)', legX+8, legY+56);
+    ctx.fillStyle = '#aaa';
+    ctx.fillText('┅ 六阶梯波 m=1.1547 (方波)', legX+8, legY+74);
+
+    // Illustrative annotations on the waveform
+    ctx.fillStyle = '#ff4444'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('← 平顶 (顶点驻留) →', px(alpha_h_deg + 18), py(0.52));
+    ctx.fillText('← 平顶 →', px(180 + alpha_h_deg + 18), py(-0.52));
+
+    // Arrow
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 1;
+    const arrY = py(0.53);
+    ctx.beginPath(); ctx.moveTo(px(alpha_h_deg), arrY); ctx.lineTo(px(alpha_h_deg*2), arrY); ctx.stroke();
+    ctx.fillStyle = '#ff4444';
+    ctx.beginPath(); ctx.moveTo(px(alpha_h_deg*2), arrY-2); ctx.lineTo(px(alpha_h_deg*2+4), arrY);
+    ctx.lineTo(px(alpha_h_deg*2), arrY+2); ctx.closePath(); ctx.fill();
+})();
+</script>
+</body>
+</html>

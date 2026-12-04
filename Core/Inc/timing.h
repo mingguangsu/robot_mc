@@ -74,7 +74,8 @@
 #define TIMING_H
 
 #include <stdint.h>
-#include "n32h47x_48x.h"
+#include "hpm_clock_drv.h"
+#include "hpm_csr_drv.h"
 
 /* 0 = no instrumentation at all; 0 on ISR_TIMING_SEGMENTS = totals only */
 #define ISR_TIMING_ENABLE   1
@@ -134,13 +135,13 @@ extern volatile IsrTiming isr_timing;
 void isr_timing_init(void);
 
 static inline uint32_t isr_timing_to_us(uint32_t cycles){
-	return (uint32_t)(((uint64_t)cycles*1000000u)/SystemCoreClock);
+	return (uint32_t)(((uint64_t)cycles*1000000u)/clock_get_frequency(clock_cpu0));
 }
 
 #if ISR_TIMING_ENABLE
 
 static inline uint32_t isr_timing_now(void){
-	return DWT_CYCCNT;
+	return read_csr(CSR_MCYCLE);
 }
 
 /* Start of the handler: keeps the ISR-to-ISR period (period_last is the
@@ -191,7 +192,7 @@ static inline void isr_timing_begin(uint32_t t){
 /* One stage finished: 'prev' is a local in the handler carrying the chain of
  * timestamps */
 static inline void isr_timing_mark(uint32_t seg, uint32_t *prev){
-	uint32_t now = DWT_CYCCNT;
+	uint32_t now = read_csr(CSR_MCYCLE);
 	uint32_t d = now - *prev;
 	*prev = now;
 	if(d < isr_timing.seg_min[seg]){isr_timing.seg_min[seg] = d;}
@@ -202,7 +203,7 @@ static inline void isr_timing_mark(uint32_t seg, uint32_t *prev){
 
 /* A span inside a stage, measured with its own start/stop pair */
 static inline void isr_timing_extra(uint32_t ext, uint32_t t_start){
-	uint32_t d = DWT_CYCCNT - t_start;
+	uint32_t d = read_csr(CSR_MCYCLE) - t_start;
 	if(d < isr_timing.ext_min[ext]){isr_timing.ext_min[ext] = d;}
 	if(d > isr_timing.ext_max[ext]){isr_timing.ext_max[ext] = d;}
 	isr_timing.ext_last[ext] = d;
@@ -210,7 +211,7 @@ static inline void isr_timing_extra(uint32_t ext, uint32_t t_start){
 }
 
 static inline void isr_timing_end(uint32_t t_entry){
-	uint32_t d = DWT_CYCCNT - t_entry;
+	uint32_t d = read_csr(CSR_MCYCLE) - t_entry;
 	if(d < isr_timing.total_min){isr_timing.total_min = d;}
 	if(d > isr_timing.total_max){isr_timing.total_max = d;}
 	isr_timing.total_last = d;

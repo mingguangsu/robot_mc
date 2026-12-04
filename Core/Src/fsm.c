@@ -6,7 +6,7 @@
  */
 
 #include "fsm.h"
-#include "usart.h"
+#include "motor_io.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -194,7 +194,7 @@ extern uint32_t _reboot_cookie;
 			case MOTOR_MODE:
 
 				//myprintf("Entering Motor Mode\r\n");
-				GPIO_WriteBits(LED, Bit_SET );
+				motor_led(1);
 				reset_foc(&controller);
 				/* 外环的速度反馈来自编码器 PLL，进电机模式时播种到当前计数，
 				 * 否则它会从 0 一路追上来（表现为使能瞬间的一下冲车） */
@@ -208,17 +208,17 @@ extern uint32_t _reboot_cookie;
 				/* Enable the six outputs.  AutomaticOutput is disabled in tim.c, so
 				 * MOE is software-only and AOE must stay 0 - with AOE set, a break
 				 * event would re-enable the gate drive on its own */
-				ATIM1->BKDT |= TIM_BKDT_MOEN;
+				motor_gate(1);
 				controller.gate_drive_enabled = 1;
 				break;
 			case FAULT_MODE:
 				/* Make sure the gate drive is off no matter what state we
 				 * faulted out of, and report through the main loop */
-				ATIM1->BKDT &= ~(TIM_BKDT_AOEN | TIM_BKDT_MOEN);
+				motor_gate(0);
 				controller.gate_drive_enabled = 0;
 				reset_foc(&controller);
 				zero_commands(&controller);
-				GPIO_WriteBits(LED, Bit_RESET );
+				motor_led(0);
 				fsmstate->print_pending = 1;
 				break;
 			case CALIBRATION_MODE:
@@ -240,7 +240,7 @@ extern uint32_t _reboot_cookie;
 				comm_encoder.e_zero = 0;
 				memset(&comm_encoder.offset_lut, 0, sizeof(comm_encoder.offset_lut));
 				// drv_enable_gd(drv);
-				ATIM1->BKDT |= TIM_BKDT_MOEN;		// see the note in enter MOTOR_MODE
+				motor_gate(1);		// see the note in enter MOTOR_MODE
 				controller.gate_drive_enabled = 1;
 				break;
 
@@ -268,17 +268,17 @@ extern uint32_t _reboot_cookie;
 				/* Don't stop commutating if there are high currents or FW happening */
 				//if( (fabs(controller.i_q_filt)<1.0f) && (fabs(controller.i_d_filt)<1.0f) ){
 					fsmstate->ready = 1;
-					ATIM1->BKDT &= ~TIM_BKDT_MOEN;
+					motor_gate(0);
 					controller.gate_drive_enabled = 0;
 					reset_foc(&controller);
 					//myprintf("Leaving Motor Mode\r\n");
-					GPIO_WriteBits(LED, Bit_RESET );
+					motor_led(0);
 				//}
 				zero_commands(&controller);		// Set commands to zero
 				break;
 			case CALIBRATION_MODE:
 				//myprintf("Exiting Calibration Mode\r\n");
-				ATIM1->BKDT &= ~TIM_BKDT_MOEN;
+				motor_gate(0);
 				// drv_disable_gd(drv);
 				//free(error_array);
 				//free(lut_array);
@@ -311,9 +311,9 @@ extern uint32_t _reboot_cookie;
 					 * setup prefix for KD_MAX, so a global 'd' handler made that
 					 * setting impossible to enter and turned any stray 'd' on the
 					 * serial line into a reboot */
-					__asm volatile ("CPSID I\n\t":::"memory"); // disable interrupts
+					(void)motor_irq_save(); // disable interrupts
 					_reboot_cookie = 0xDEADBEEF;
-					NVIC_SystemReset();
+					motor_reset();
 					break;
 				case BOOTLOADER_CMD:
 					/* 进 0x08000000 的 OpenBootloader（CAN OTA，配置页保留）。
@@ -430,11 +430,10 @@ extern uint32_t _reboot_cookie;
  void request_fsm_state(FSMStruct * fsmstate, uint8_t next){
 	 /* Main-loop callers (endpoint action.*) must not race run_fsm()'s read of
 	  * next_state/ready: apply both under one critical section. */
-	 uint32_t primask = __get_PRIMASK();
-	 __disable_irq();
+	 uint32_t primask = motor_irq_save();
 	 fsmstate->next_state = next;
 	 fsmstate->ready = 0;
-	 if(!primask){__enable_irq();}
+	 motor_irq_restore(primask);
  }
 
  void process_user_input(FSMStruct * fsmstate){
@@ -537,12 +536,12 @@ extern uint32_t _reboot_cookie;
 	  * drive is off.  Returns 1 on success so the caller can report it through
 	  * system.save_status. */
 	 int ok;
-	 IWDG_ReloadKey();
+	 motor_watchdog_feed();
 	 ok = preference_writer_save(&prefs);
 	 if(!ok){
 		 myprintf("\n\r!!! Preference save failed - config unchanged in flash !!!\r\n");
 	 }
-	 IWDG_ReloadKey();
+	 motor_watchdog_feed();
 	 return ok;
  }
 
@@ -814,14 +813,14 @@ extern uint32_t _reboot_cookie;
 	  * while process_user_input() blocks for tens of ms in save_preferences() */
 	 if(fsmstate->cmd_pending){
 		 FSMStruct cmd_snapshot;			// only cmd_id / cmd_buff are used
-		 __disable_irq();
+		 uint32_t irq_state = motor_irq_save();
 		 cmd_snapshot.cmd_id = fsmstate->cmd_id;
 		 memcpy(cmd_snapshot.cmd_buff, fsmstate->cmd_buff, sizeof(cmd_snapshot.cmd_buff));
 		 fsmstate->bytecount = 0;
 		 fsmstate->cmd_id = 0;
 		 memset(&fsmstate->cmd_buff, 0, sizeof(fsmstate->cmd_buff));
 		 fsmstate->cmd_pending = 0;
-		 __enable_irq();
+		 motor_irq_restore(irq_state);
 		 if(fsmstate->state == SETUP_MODE){process_user_input(&cmd_snapshot);}
 	 }
 
@@ -950,8 +949,8 @@ extern uint32_t _reboot_cookie;
 		 reboot_armed = 0;
 		 if(reboot_mode == 1){_reboot_cookie = 0xDEADBEEF;}
 		 else if(reboot_mode == 2){_reboot_cookie = BOOTLOADER_MAGIC_VALUE;}
-		 __disable_irq();
-		 NVIC_SystemReset();
+		 (void)motor_irq_save();
+		 motor_reset();
 	 }
 
 	 if(fsmstate->state == CALIBRATION_MODE){
@@ -992,7 +991,7 @@ extern uint32_t _reboot_cookie;
 			  * calibration mode (a couple of 25 us cycles) before saving the
 			  * results; bounded so a stuck transition can't hang the main loop */
 			 volatile uint8_t *pstate = &fsmstate->state;
-			 for(int i = 0; (i < 100000) && (*pstate == CALIBRATION_MODE); i++){__NOP();}
+			 for(int i = 0; (i < 100000) && (*pstate == CALIBRATION_MODE); i++){__asm volatile ("nop");}
 			 E_ZERO = comm_encoder_cal.ezero;
 			 /* Apply the result to the running encoder now.  ps_sample() reads its
 			  * own ppairs/e_zero copy for the electrical angle, so without this the

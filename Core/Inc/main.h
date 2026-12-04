@@ -28,8 +28,8 @@ extern "C" {
 #endif
 
 /* Includes ------------------------------------------------------------------*/
-#include "n32h47x_48x.h"
-#include "n32h47x_48x_conf.h"
+#include <stdint.h>
+#include <stdbool.h>
 #include "hw_config.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */

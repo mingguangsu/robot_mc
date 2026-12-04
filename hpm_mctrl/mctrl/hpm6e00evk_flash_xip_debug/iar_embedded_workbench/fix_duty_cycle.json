@@ -1,0 +1,41 @@
+{
+            "target": {
+                
+        "name": "fix_duty_cycle",
+        "sources": "D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/samples/drivers/pwmv2/fix_duty_cycle/src/pwm.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/reset.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/trap.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/arch/riscv/l1c/hpm_l1c_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/boards/hpm6e00evk/pinmux.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/boards/hpm6e00evk/board.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/system.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_sysctl_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_clock_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_otp_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_trgm_soc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_qeiv2_soc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/boot/hpm_bootheader.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_uart_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_femc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_sdp_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_i2c_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_pmp_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_mtg_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_rng_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_gpio_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_spi_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_gptmr_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_pwmv2_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_pllctlv2_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_usb_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_rtc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_acmp_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_i2s_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_dao_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_pdmlite_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_enet_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_adc16_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_pcfg_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_ptpc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_mchtmr_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_ffa_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_tsns_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_crc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_sdm_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_mcan_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_qeiv2_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_enc_pos_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_sei_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_qeov2_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_rdc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_dmav2_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_ewdg_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_plb_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_tamp_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_vsc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_clc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_esc_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_ppi_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_lobs_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/src/hpm_tsw_drv.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/utils/hpm_sbrk.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/utils/hpm_swap.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/utils/hpm_ffssi.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/utils/hpm_crc32.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/components/debug_console/hpm_debug_console.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/reset.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/trap.c,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/iar/startup.s",
+        "includes": "D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/arch/.,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/arch/riscv/l1c/.,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/arch/riscv/intc/.,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/boards/hpm6e00evk/.,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/ip,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/boot,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/drivers/inc,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/utils/.,D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/components/debug_console/.,D:/code/bjb/hpm_mctrl/mctrl/hpm6e00evk_flash_xip_debug/build_tmp/generated/include",
+        "defines":"FLASH_XIP=1,HPMSOC_HAS_HPMSDK_MULTICORE=y,HPMSOC_HAS_HPMSDK_GPIO=y,HPMSOC_HAS_HPMSDK_PLIC=y,HPMSOC_HAS_HPMSDK_MCHTMR=y,HPMSOC_HAS_HPMSDK_PLICSW=y,HPMSOC_HAS_HPMSDK_GPTMR=y,HPMSOC_HAS_HPMSDK_UART=y,HPMSOC_HAS_HPMSDK_I2C=y,HPMSOC_HAS_HPMSDK_SPI=y,HPMSOC_HAS_HPMSDK_CRC=y,HPMSOC_HAS_HPMSDK_TSNS=y,HPMSOC_HAS_HPMSDK_MBX=y,HPMSOC_HAS_HPMSDK_EWDG=y,HPMSOC_HAS_HPMSDK_DMAMUX=y,HPMSOC_HAS_HPMSDK_DMAV2=y,HPMSOC_HAS_HPMSDK_PPI=y,HPMSOC_HAS_HPMSDK_GPIOM=y,HPMSOC_HAS_HPMSDK_LOBS=y,HPMSOC_HAS_HPMSDK_ADC16=y,HPMSOC_HAS_HPMSDK_ACMP=y,HPMSOC_HAS_HPMSDK_I2S=y,HPMSOC_HAS_HPMSDK_DAO=y,HPMSOC_HAS_HPMSDK_PDMLITE=y,HPMSOC_HAS_HPMSDK_MCAN=y,HPMSOC_HAS_HPMSDK_PTPC=y,HPMSOC_HAS_HPMSDK_QEIV2=y,HPMSOC_HAS_HPMSDK_QEOV2=y,HPMSOC_HAS_HPMSDK_PWMV2=y,HPMSOC_HAS_HPMSDK_RDC=y,HPMSOC_HAS_HPMSDK_SDM=y,HPMSOC_HAS_HPMSDK_PLB=y,HPMSOC_HAS_HPMSDK_SYNT=y,HPMSOC_HAS_HPMSDK_SEI=y,HPMSOC_HAS_HPMSDK_TRGM=y,HPMSOC_HAS_HPMSDK_MTG=y,HPMSOC_HAS_HPMSDK_VSC=y,HPMSOC_HAS_HPMSDK_CLC=y,HPMSOC_HAS_HPMSDK_ENET=y,HPMSOC_HAS_HPMSDK_USB=y,HPMSOC_HAS_HPMSDK_TSW=y,HPMSOC_HAS_HPMSDK_ESC=y,HPMSOC_HAS_HPMSDK_FEMC=y,HPMSOC_HAS_HPMSDK_FFA=y,HPMSOC_HAS_HPMSDK_SDP=y,HPMSOC_HAS_HPMSDK_PSEC=y,HPMSOC_HAS_HPMSDK_PMON=y,HPMSOC_HAS_HPMSDK_RNG=y,HPMSOC_HAS_HPMSDK_KEYM=y,HPMSOC_HAS_HPMSDK_OTP=y,HPMSOC_HAS_HPMSDK_SYSCTL=y,HPMSOC_HAS_HPMSDK_IOC=y,HPMSOC_HAS_HPMSDK_PLLCTLV2=y,HPMSOC_HAS_HPMSDK_PPOR=y,HPMSOC_HAS_HPMSDK_PCFG=y,HPMSOC_HAS_HPMSDK_PDGO=y,HPMSOC_HAS_HPMSDK_PGPR=y,HPMSOC_HAS_HPMSDK_BACC=y,HPMSOC_HAS_HPMSDK_BPOR=y,HPMSOC_HAS_HPMSDK_BCFG=y,HPMSOC_HAS_HPMSDK_BGPR=y,HPMSOC_HAS_HPMSDK_BSEC=y,HPMSOC_HAS_HPMSDK_RTC=y,HPMSOC_HAS_HPMSDK_BKEY=y,HPMSOC_HAS_HPMSDK_BMON=y,HPMSOC_HAS_HPMSDK_TAMP=y,HPMSOC_HAS_HPMSDK_MONO=y,HPMSOC_HAS_HPMSDK_PMP=y",
+        "linker":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/iar/flash_xip.icf",
+        "link_symbols":"_flash_size=16M,_extram_size=32M,_noncacheable_size=256K",
+        "sdk_base":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk",
+        "board":"hpm6e00evk",
+        "board_dir":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/boards/hpm6e00evk",
+        "soc":"HPM6E80",
+        "register_definition":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_iar_reg.xml",
+        "cpu_register_definition":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/soc/HPM6E00/HPM6E80/hpm_iar_riscv_cpu_regs.xml",
+        "post_build_command":"",
+        "heap_size":"0x4000",
+        "stack_size":"0x4000",
+        "cplusplus":"11",
+        "gcc_opt_level":"",
+        "target_device_name":"HPM6E80xVMx\tHPMicro HPM6E80xVMx",
+        "cflags":"",
+        "compiler_abi":"ilp32",
+        "compiler_arch":"rv32imac_Zba_Zbb_Zbc_Zbs",
+        "compiler_arch_exts_csr":"1",
+        "compiler_arch_exts_fencei":"1",
+        "iar_link_input":"",
+        "iar_link_options":"",
+        "enable_dsp":"0",
+        "enable_andesperf":"0",
+        "enable_cpp_exceptions":"",
+        "extra_iar_options":"--diag_suppress Pa089, --diag_suppress Pe236, --diag_suppress Pe188, --diag_suppress Pe546, --diag_suppress Pe111",
+        "linked_project_name":"",
+        "linked_project_path":"D:/code/bjb/hpm_mctrl/mctrl/hpm_sdk/samples/drivers/pwmv2/fix_duty_cycle/",
+        "is_secondary_core":"0",
+        "cc_preinclude":"",
+        "asm_preinclude":"",
+        "iar_opt_no_size_const":""
+        
+            }
+        }

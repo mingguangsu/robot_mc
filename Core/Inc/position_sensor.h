@@ -10,7 +10,7 @@
 
 
 //#include "structs.h"
-#include "spi.h"
+
 #include "motion_law.h"
 #include <stdint.h>
 
@@ -86,8 +86,6 @@ typedef struct{
 } SecEncoderStruct;
 
 
-void ps_warmup(EncoderStruct * encoder, int n);
-void ps_start_read(void);
 int ps_finish_sample(EncoderStruct * encoder, float dt);
 void ps_sample(EncoderStruct * encoder, float dt);
 void ps_update_pll(EncoderStruct * encoder, float dt);

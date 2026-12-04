@@ -7,120 +7,22 @@
 #include <stdio.h>
 #include <string.h>
 #include "position_sensor.h"
+#include "motor_io.h"
 #include "math_ops.h"
 #include "motion_law.h"
 #include "hw_config.h"
 #include "user_config.h"
-#include "timing.h"
+
 #include "dual_gear.h"
 #include "structs.h"
 
-uint16_t spi_tx_words[2], spi_rx_words[2];
+int ps_finish_sample(EncoderStruct *encoder, float dt){
+    uint16_t raw;
+    if(!motor_encoder_read(0, &raw)){
+        encoder->lost_frames++;
+        return 0;
+    }
 
-/* Poll iterations the DMA waits spin before giving up.  An iteration costs about
- * 20 cycles (the flag read is a function call), so this is ~2000 cycles: about 4x
- * the 521-cycle frame, so it cannot fire on a healthy encoder that happens to be
- * harvested a little early, yet far below the 6000-cycle (25 us) slot, so a dead
- * encoder - or a misconfigured DMA - cannot stall the interrupt or the boot,
- * which is what it used to do (infinite spin -> watchdog reset loop) */
-#define PS_WAIT_ITERS 100
-
-/* ---- 热路径上的寄存器直读/直写 -------------------------------------------
- * 编码器采样在 40 kHz 中断里，每拍要碰 5 次 SDK 辅助函数（DMA_GetFlagStatus /
- * DMA_ClearFlag / GPIO_WriteBits ×2）；它们都只是读一个寄存器或写一个掩码。
- * 这里展开成同样的寄存器操作（CS 由 GPIOx->PBC/PBSC 置位/复位，TC 标志读
- * INTSTS / 写 INTCLR），语义与 SDK 完全相同。
- * 注意：这一段的收益很小（几十个周期）；ps_finish_sample() 那段实测的 −32%
- * 主要来自局部变量化和 count_buff 环形化（见那里的注释）。 */
-static inline int ps_tc1_set(void){ return (DMA2->INTSTS & DMA_FLAG_TC1) != 0u; }
-static inline int ps_tc2_set(void){ return (DMA2->INTSTS & DMA_FLAG_TC2) != 0u; }
-static inline void ps_clear_tc(void){ DMA2->INTCLR = DMA_FLAG_TC1 | DMA_FLAG_TC2; }
-static inline void ps_cs_low(void){ ENC_SPI_NSS_GPIO_Port->PBC = ENC_SPI_NSS_Pin; }
-static inline void ps_cs_high(void){ ENC_SPI_NSS_GPIO_Port->PBSC = ENC_SPI_NSS_Pin; }
-
-void ps_warmup(EncoderStruct * encoder, int n){
-	/* Hall position sensors noisy on startup.  Take a bunch of samples to clear this data */
-	spi_tx_words[0] = ENC_READ_WORD;
-	spi_tx_words[1] = 0x0000;
-	for(int i = 0; i<n; i++){
-		/* The DMA counter counts data units, and the channels are configured for
-		 * 16-bit (HALFWORD) transfers, so one 16-bit encoder frame is 1 - not 2 */
-		ps_clear_tc();
-		ps_cs_low(); // CS low
-		SPI_Transmit_DMA((uint8_t *)spi_tx_words, 1);
-		SPI_Receive_DMA((uint8_t *)spi_rx_words, 1);
-		/* Bounded like ps_finish_sample: if the flags never arrive (DMA/SPI
-		 * misconfigured, see MX_SPI1_Init) this used to spin forever right here,
-		 * before the FSM ever starts - and with DBG_IWDG_STOP set even the
-		 * watchdog can't rescue it under the debugger */
-		uint32_t wait = PS_WAIT_ITERS;
-		while(!ps_tc2_set() && (--wait != 0)){;}
-		while(!ps_tc1_set() && (--wait != 0)){;}
-		ps_cs_high(); // CS high
-		SPI_StopTransmit_DMA();
-		SPI_StopReceive_DMA();
-		if(wait == 0){encoder->lost_frames++;}	// let telemetry show that the encoder never answered during warmup
-	}
-}
-
-/* The encoder read is split in two so that the SPI transfer is not dead time.
- * A frame is a fixed 16 bits at 7.5 MHz - 2.13 us, 521 cycles measured on the
- * wire - and no CPU-side trick makes it shorter (10 MHz is the encoder's limit
- * and this SPI can only divide its 120 MHz APB2 clock by powers of two, so
- * 7.5 MHz is as fast as it goes).  What can be changed is whether the CPU waits
- * for it: the commutation interrupt starts the frame on entry, does the work
- * that does not need it (the ADC read and the fault check), and only then
- * collects the result.  The two halves are ~500 cycles apart in the ISR, and
- * the frame needs 521, so the wait is normally already over.
- *
- * ps_sample() is the two halves back to back, for a caller that wants the value
- * in the same breath. */
-
-/* Poll iterations ps_finish_sample() waits before calling the frame lost (the
- * value and its rationale live with the definition above) */
-
-void ps_start_read(void){
-	/* The transfer-complete flags have to be cleared before the channels are
-	 * enabled, or the previous frame's flag would read as this one completing */
-	ps_clear_tc();
-	ps_cs_low(); // CS low
-	SPI_Transmit_DMA((uint8_t *)spi_tx_words, 1);
-	SPI_Receive_DMA((uint8_t *)spi_rx_words, 1);
-}
-
-int ps_finish_sample(EncoderStruct * encoder, float dt){
-	/* updates EncoderStruct encoder with the latest sample
-	 * after elapsed time dt.  Returns 0 if the frame never arrived, in which
-	 * case nothing is updated and the previous sample is held */
-
-	/* Only the RX flag is waited on: its DMA request comes from the last received
-	 * bit, which cannot happen before the TX half has gone out */
-	ISR_TIMING_SPAN_BEGIN(t_enc_wait);
-	uint32_t wait = PS_WAIT_ITERS;
-	while(!ps_tc1_set() && (--wait != 0)){;}
-	ISR_TIMING_SPAN_END(ISR_EXT_ENC_WAIT, t_enc_wait);
-
-	ps_cs_high(); // CS high
-	SPI_StopTransmit_DMA();
-	SPI_StopReceive_DMA();
-
-	if(wait == 0){
-		/* No frame came back.  Hold the last good sample (raw/count/angle/
-		 * velocity are all left alone) instead of feeding the control loop a stale
-		 * register read, and count it so a broken encoder shows up instead of
-		 * silently freezing the position.  Reading the status then the data
-		 * register clears RXNE/overrun, so a late frame cannot also swallow the
-		 * next one */
-		encoder->lost_frames++;
-		(void)SPI1->STS;
-		(void)SPI1->DAT;
-		return 0;
-	}
-	/* 整段用局部变量跑完再写回：40 kHz 下每拍这一小段要做三十多次 SRAM 读写，
-	 * 而 cortex-m4 每条 LDR/STR 都要走一次总线。数值与逐字段版本完全相同：
-	 * 同样的运算顺序，且 ENC_CPR 是 2 的幂，乘 INV_CPR 与除 (float)ENC_CPR
-	 * 逐位等价（见 docs/DEV.md "中断预算"）。 */
-	const int raw = spi_rx_words[0];
 	encoder->raw = raw;
 
 	encoder->old_angle = encoder->angle_singleturn;
@@ -389,7 +291,7 @@ void ps_sample(EncoderStruct * encoder, float dt){
 	/* Both halves back to back, for a caller that wants the value in the same
 	 * breath.  The commutation interrupt calls them apart, so the transfer runs
 	 * while the ADC is read and the faults are checked - see the note above */
-	ps_start_read();
+
 	ps_finish_sample(encoder, dt);
 }
 
@@ -427,34 +329,7 @@ static DualGearParams ps_dg_params(void){
 
 /* 副编码器单帧读取。调用者必须已经挡住控制中断（见 ps_sec_read） */
 static int ps_sec_read_locked(uint16_t * raw_out){
-	uint16_t tx = SEC_ENC_READ_WORD;
-	uint16_t rx = 0xFFFF;
-	DMA_ClearFlag(DMA_FLAG_TC1, DMA2);
-	DMA_ClearFlag(DMA_FLAG_TC2, DMA2);
-	GPIO_WriteBits(SEC_ENC_CS, Bit_RESET); // CS low
-	SPI_Transmit_DMA((uint8_t *)&tx, 1);
-	SPI_Receive_DMA((uint8_t *)&rx, 1);
-	uint32_t wait = PS_WAIT_ITERS;
-	while((DMA_GetFlagStatus(DMA_FLAG_TC1, DMA2) == RESET) && (--wait != 0)){;}
-	GPIO_WriteBits(SEC_ENC_CS, Bit_SET); // CS high
-	SPI_StopTransmit_DMA();
-	SPI_StopReceive_DMA();
-	if(wait == 0){
-		/* 和主编码器一样有界等待：副编码器没插/坏了不能把启动卡死。
-		 * 读状态再读数据清掉 RXNE/OVR，迟到的帧不会吞掉下一帧 */
-		(void)SPI1->STS;
-		(void)SPI1->DAT;
-		return 0;
-	}
-	/* 0x0000 / 0xFFFF 视为"没有芯片应答"：没贴片时 MISO 被上/下拉就是这个值，
-	 * 而真实读数正好落在 0/65535 的概率只有 1/65536。没有这条保护，一块没装
-	 * 第二颗编码器的板子会拿一个固定值算出"相位"，然后一本正经地在两次上电之间
-	 * 记错位置。台架上用 telemetry.sec_enc_raw 确认读数随转子变化 */
-	if(rx == 0x0000 || rx == 0xFFFF){
-		return 0;
-	}
-	*raw_out = rx;
-	return 1;
+	return motor_encoder_read(1, raw_out);
 }
 
 int ps_sec_read(uint16_t * raw_out){
@@ -462,9 +337,9 @@ int ps_sec_read(uint16_t * raw_out){
 	/* 副编码器和主编码器共用 SPI1 + DMA2（控制中断里每 25 us 用一次），
 	 * 所以读之前必须挡住控制中断；只关 ATIM1，USB/串口照常响应。
 	 * 一帧 2.13 us + 有界等待，调用点都在门极关闭时（上电/标定/诊断） */
-	NVIC_DisableIRQ(PWM_ISR);
+	unsigned irq_state = motor_irq_save();
 	ok = ps_sec_read_locked(raw_out);
-	NVIC_EnableIRQ(PWM_ISR);
+	motor_irq_restore(irq_state);
 	if(!ok){sec_encoder.lost_frames++;}
 	return ok;
 }
@@ -489,11 +364,11 @@ int ps_dual_gear_config_ok(void){
  * 门极关闭时转子静止，主编码器"最多陈旧 25 us"不影响结果 */
 static int ps_dg_snapshot(EncoderStruct * encoder, uint16_t * sec_raw, int * first_raw, int * wrapped){
 	int ok;
-	NVIC_DisableIRQ(PWM_ISR);
+	unsigned irq_state = motor_irq_save();
 	ok = ps_sec_read_locked(sec_raw);
 	*first_raw = encoder->raw;
 	*wrapped = encoder->count_wrapped;
-	NVIC_EnableIRQ(PWM_ISR);
+	motor_irq_restore(irq_state);
 	if(!ok){sec_encoder.lost_frames++;}
 	return ok;
 }
@@ -589,7 +464,7 @@ void ps_set_m_zero(int32_t v){
 	int32_t count_now;
 	float angle;
 
-	NVIC_DisableIRQ(PWM_ISR);
+	unsigned irq_state = motor_irq_save();
 	turns = comm_encoder.turns;
 	count_now = comm_encoder.count;
 	old_counts = turns*(int32_t)ENC_CPR + comm_encoder.count_wrapped;
@@ -614,7 +489,7 @@ void ps_set_m_zero(int32_t v){
 	}else{
 		GEAR_ZERO_COUNT -= old_counts - new_counts;
 	}
-	NVIC_EnableIRQ(PWM_ISR);
+	motor_irq_restore(irq_state);
 
 	/* 这里刻意**不**顺手重取双编参考（`ps_dual_gear_capture()`）：参考是"相位 + 多圈
 	 * 计数"成对的东西，清零这一刻转子未必静止（台架上滑行/回差都可能），在这种时刻

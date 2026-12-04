@@ -6,8 +6,7 @@
  */
 
 #include "foc.h"
-#include "adc.h"
-#include "tim.h"
+#include "motor_io.h"
 #include "position_sensor.h"
 #include "math_ops.h"
 #include "hw_config.h"
@@ -16,7 +15,7 @@
 #include "mtpa_law.h"
 #include "phase_current_law.h"
 #include "dtc_comp.h"
-#include "timing.h"
+
 #include <math.h>
 
 extern uint16_t adc_measurements_[3];
@@ -37,22 +36,12 @@ void set_dtc(ControllerStruct *controller){
 		dtc_w = 1.0f - controller->dtc_w;
 	}
 	/* Handle phase order swapping so that voltage/current/torque match encoder direction */
-	if(!PHASE_ORDER){
-        TIM_PWM->CCDAT1 = ((TIM_PWM->AR))*dtc_u;
-        TIM_PWM->CCDAT2 = ((TIM_PWM->AR))*dtc_v;
-        TIM_PWM->CCDAT3 = ((TIM_PWM->AR))*dtc_w;
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_U, ((TIM_PWM->AR))*dtc_u);
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_V, ((TIM_PWM->AR))*dtc_v);
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_W, ((TIM_PWM->AR))*dtc_w);
-	}
-	else{
-        TIM_PWM->CCDAT2 = ((TIM_PWM->AR))*dtc_u;
-        TIM_PWM->CCDAT1 = ((TIM_PWM->AR))*dtc_v;
-        TIM_PWM->CCDAT3 = ((TIM_PWM->AR))*dtc_w;
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_V, ((TIM_PWM->AR))*dtc_u);
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_U, ((TIM_PWM->AR))*dtc_v);
-		// __HAL_TIM_SET_COMPARE(&TIM_PWM, TIM_CH_W, ((TIM_PWM->AR))*dtc_w);
-	}
+	if(PHASE_ORDER){
+        float t = dtc_u;
+        dtc_u = dtc_v;
+        dtc_v = t;
+    }
+    motor_pwm_write(dtc_u, dtc_v, dtc_w);
 
 	/* 下一拍 analog_sample() 要不要扫低边窗口：窗口 = AR*dtc（见
 	 * phase_current_law.h），判据 dtc < I_SAMPLE_MIN_LOW_FRAC 与
@@ -66,29 +55,9 @@ void set_dtc(ControllerStruct *controller){
 }
 
 void analog_sample (ControllerStruct *controller){
-	/* The PWM peak update triggers all three injected ADCs and this ISR
-	 * once per 40 kHz cycle, in the low-side conduction window.  ADC2 also
-	 * runs the regular VBUS sequence, so wait for each independent injected
-	 * sequence to finish.  If a trigger or converter fails, the watchdog
-	 * resets the chip. */
-	ISR_TIMING_SPAN_BEGIN(t_adc_wait);
-	while(!adc_jendc_set(ADC1)){;}
-	while(!adc_jendc_set(ADC2)){;}
-	while(!adc_jendc_set(ADC3)){;}
-	ISR_TIMING_SPAN_END(ISR_EXT_ADC_WAIT, t_adc_wait);
-
-	adc_jendc_clear(ADC1);
-	adc_jendc_clear(ADC2);
-	adc_jendc_clear(ADC3);
-
-	/* Raw samples and zero offsets stay bound to physical ADC1/2/3, even
-	 * when calibration changes PHASE_ORDER.  Swap only corrected currents. */
-	controller->adc_a_raw = ADC1->JDAT1;
-	controller->adc_b_raw = ADC2->JDAT1;
-	controller->adc_c_raw = ADC3->JDAT1;
-
-	controller->adc_vbus_raw = adc_measurements_[0];	// ADC2 regular channel 12 is VBUS
-	controller->v_bus = (float)controller->adc_vbus_raw*V_SCALE;
+	motor_adc_read(&controller->adc_a_raw, &controller->adc_b_raw,
+                   &controller->adc_vbus_raw, adc_measurements_);
+    controller->v_bus = (float)controller->adc_vbus_raw*V_SCALE;
 	/* Filtered here rather than in commutate() so it tracks in every state.
 	 * It used to be updated only while commutating, which left it stuck at its
 	 * power-on value of zero whenever the gate drive was off - so CAN telemetry
@@ -100,36 +69,11 @@ void analog_sample (ControllerStruct *controller){
 
 	controller->i_a = controller->i_scale*(float)(controller->adc_a_raw - controller->adc_a_offset);
 	controller->i_b = controller->i_scale*(float)(controller->adc_b_raw - controller->adc_b_offset);
-	controller->i_c = controller->i_scale*(float)(controller->adc_c_raw - controller->adc_c_offset);
-
-	/* ---- 低边采样窗口太短的那一相：用另外两相按 KCL 重建（见 phase_current_law.h）----
-	 * 采样点固定在 PWM 峰值，低边导通窗口 = AR - CCR（PWM1 低边是 CHx 的互补，
-	 * 只在 CNT > CCR 时导通）；本机 INVERT_DTC = 1 时 CCR = AR*(1-dtc)，所以窗口
-	 * ∝ dtc ——**duty 最小的那一相**（min-max 注入把它钉在母线正端，低边分流几乎
-	 * 不导通）读数最不可信，而三相瞬时电流之和恒为零，所以它能由另外两相补回来。
-	 * 三个阶段：
-	 *   1) 读本拍生效的比较值（上一拍 set_dtc() 写入、本次 UEV 刚装入，本拍的
-	 *      set_dtc() 还没执行）；
-	 *   2) 三相窗口都够就什么都不做（唯一的常见路径：3 次比较 + 一次分支）；
-	 *   3) 否则重建窗口最小的那一相（= CCR 最大的那一相）。
-	 * 这里在 PHASE_ORDER 交换**之前**做，用的是物理对应（i_a ↔ 桥臂 1/CCDAT1、
-	 * i_b ↔ 桥臂 2、i_c ↔ 桥臂 3），所以不用判断 PHASE_ORDER；阈值 i_min_low_ticks
-	 * 在 init_controller_params() 里按 AR 换算过一次。 */
-	int i_recon = PCL_NONE;
-	if(controller->gate_drive_enabled && controller->pcl_check_needed){
-		const uint32_t ar = TIM_PWM->AR;
-		i_recon = pcl_worst_phase(pcl_low_side_ticks(ar, TIM_PWM->CCDAT1),
-		                          pcl_low_side_ticks(ar, TIM_PWM->CCDAT2),
-		                          pcl_low_side_ticks(ar, TIM_PWM->CCDAT3),
-		                          controller->i_min_low_ticks);
-		if(i_recon != PCL_NONE){
-			pcl_reconstruct(&controller->i_a, &controller->i_b, &controller->i_c, i_recon);
-			if(controller->i_recon_count != 0xFFFFFFFFu){ controller->i_recon_count++; }
-		}
-	}
-	controller->i_recon = (uint8_t)i_recon;	/* PCL_NONE(-1) 存成 0xFF */
-
-	if(PHASE_ORDER){
+	/* HPM measures U and V. Reconstruct W before the calibrated phase swap. */
+    controller->i_c = -controller->i_a - controller->i_b;
+    controller->i_recon = 2; /* W reconstructed from U and V */
+    if(controller->i_recon_count != UINT32_MAX){controller->i_recon_count++;}
+    if(PHASE_ORDER){
 		float i_a = controller->i_a;
 		controller->i_a = controller->i_b;
 		controller->i_b = i_a;
@@ -182,30 +126,6 @@ void svm(float v_scale, float u, float v, float w, float *dtc_u, float *dtc_v, f
     *dtc_u = fast_fminf(fast_fmaxf(((u - v_offset)*scale + v_midpoint ), DTC_MIN), DTC_MAX);
     *dtc_v = fast_fminf(fast_fmaxf(((v - v_offset)*scale + v_midpoint ), DTC_MIN), DTC_MAX);
     *dtc_w = fast_fminf(fast_fmaxf(((w - v_offset)*scale + v_midpoint ), DTC_MIN), DTC_MAX);
-
-    }
-
-void zero_current(ControllerStruct *controller){
-	/* Measure physical ADC1/2/3 zero offsets, independent of PHASE_ORDER. */
-
-    int adc_a_offset = 0;
-    int adc_b_offset = 0;
-    int adc_c_offset = 0;
-    int n = 60000;
-    controller->dtc_u = 0.f;
-    controller->dtc_v = 0.f;
-    controller->dtc_w = 0.f;
-    set_dtc(controller);
-
-    for (int i = 0; i<n; i++){               // Average n samples
-    	analog_sample(controller);
-    	adc_a_offset +=  controller->adc_a_raw;
-    	adc_b_offset += controller->adc_b_raw;
-    	adc_c_offset += controller->adc_c_raw;
-     }
-    controller->adc_a_offset = adc_a_offset/n;
-    controller->adc_b_offset = adc_b_offset/n;
-    controller->adc_c_offset = adc_c_offset/n;
 
     }
 
@@ -281,7 +201,7 @@ void init_controller_params(ControllerStruct *controller){
     controller->i_q_peak = I_MAX;
     /* 低边采样窗口阈值（analog_sample / phase_current_law.h）：AR 运行期不变，
      * 所以在这里换算一次，40 kHz 中断里只剩一次比较。必须在 MX_TIM1_Init() 之后 */
-    controller->i_min_low_ticks = (uint32_t)(I_SAMPLE_MIN_LOW_FRAC*(float)TIM_PWM->AR + 0.5f);
+    controller->i_min_low_ticks = (uint32_t)(I_SAMPLE_MIN_LOW_FRAC*(float)motor_pwm_period() + 0.5f);
     /* 保守起见先扫一次；commutate() 每拍按实际占空比刷新（见那里的注释） */
     controller->pcl_check_needed = 1;
     /* Fixed on-chip PGA configuration and 5 mOhm shunts; I_MAX does not
@@ -296,9 +216,7 @@ void init_controller_params(ControllerStruct *controller){
 
 void reset_foc(ControllerStruct *controller){
 
-	TIM_PWM->CCDAT3 = ((TIM_PWM->AR))*(0.5f);
-	TIM_PWM->CCDAT1 = ((TIM_PWM->AR))*(0.5f);
-	TIM_PWM->CCDAT2 = ((TIM_PWM->AR))*(0.5f);
+	motor_pwm_write(0.5f, 0.5f, 0.5f);
     controller->i_d_des = 0;
     controller->i_q_des = 0;
     controller->i_d = 0;

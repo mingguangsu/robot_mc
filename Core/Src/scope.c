@@ -20,6 +20,7 @@
 #include "structs.h"
 #include "user_config.h"
 #include "main.h"
+#include "motor_io.h"
 
 ScopeStruct scope;
 
@@ -35,8 +36,7 @@ void scope_start(ControllerStruct *controller)
 	if(wave == SCOPE_PASSIVE){
 		/* 只观测不注入：不需要 amp/bias，采样窗固定 SCOPE_N 点，抽取比由
 		 * scope.decim 给（时间基准 = SCOPE_FS/decim）。录 raw/count/速度/i_q。 */
-		const uint32_t primask = __get_PRIMASK();
-		__disable_irq();
+		const uint32_t primask = motor_irq_save();
 		scope.err = SCOPE_ERR_NONE;
 		scope.acc_done = 0;
 		scope.dump_req = 0;
@@ -48,7 +48,7 @@ void scope_start(ControllerStruct *controller)
 		scope.raw0 = comm_encoder.raw;
 		scope.count0 = comm_encoder.count;
 		scope.state = SCOPE_ST_RUN;
-		__set_PRIMASK(primask);
+		motor_irq_restore(primask);
 		return;
 	}
 
@@ -72,8 +72,7 @@ void scope_start(ControllerStruct *controller)
 	}
 
 	/* 与 40 kHz 中断互斥：清计数器/累加器的过程中不能让中断看到半套状态 */
-	const uint32_t primask = __get_PRIMASK();
-	__disable_irq();
+	const uint32_t primask = motor_irq_save();
 
 	scope.err = SCOPE_ERR_NONE;
 	scope.acc_done = 0;
@@ -126,7 +125,7 @@ void scope_start(ControllerStruct *controller)
 
 	scope.state = SCOPE_ST_PREROLL;
 
-	__set_PRIMASK(primask);
+	motor_irq_restore(primask);
 }
 
 void scope_stop(void)

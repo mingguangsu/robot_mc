@@ -12,10 +12,6 @@
 
 
 #include <stdint.h>
-#include "spi.h"
-#include "gpio.h"
-#include "adc.h"
-#include "tim.h"
 #include "position_sensor.h"
 #include "preference_writer.h"
 #include "fsm.h"
@@ -32,5 +28,6 @@ extern SecEncoderStruct sec_encoder;
 extern PreferenceWriter prefs;
 extern CalStruct comm_encoder_cal;
 extern CANTxMessage can_tx;
+
 
 #endif

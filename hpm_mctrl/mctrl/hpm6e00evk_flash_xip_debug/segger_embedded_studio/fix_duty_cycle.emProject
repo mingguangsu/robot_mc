@@ -1,0 +1,158 @@
+<!DOCTYPE CrossStudio_Project_File>
+<solution Name="hpm_mctrl" target="20" version="2">
+  <configuration Name="Common" c_preprocessor_definitions="FLASH_XIP=1;HPMSOC_HAS_HPMSDK_MULTICORE=y;HPMSOC_HAS_HPMSDK_GPIO=y;HPMSOC_HAS_HPMSDK_PLIC=y;HPMSOC_HAS_HPMSDK_MCHTMR=y;HPMSOC_HAS_HPMSDK_PLICSW=y;HPMSOC_HAS_HPMSDK_GPTMR=y;HPMSOC_HAS_HPMSDK_UART=y;HPMSOC_HAS_HPMSDK_I2C=y;HPMSOC_HAS_HPMSDK_SPI=y;HPMSOC_HAS_HPMSDK_CRC=y;HPMSOC_HAS_HPMSDK_TSNS=y;HPMSOC_HAS_HPMSDK_MBX=y;HPMSOC_HAS_HPMSDK_EWDG=y;HPMSOC_HAS_HPMSDK_DMAMUX=y;HPMSOC_HAS_HPMSDK_DMAV2=y;HPMSOC_HAS_HPMSDK_PPI=y;HPMSOC_HAS_HPMSDK_GPIOM=y;HPMSOC_HAS_HPMSDK_LOBS=y;HPMSOC_HAS_HPMSDK_ADC16=y;HPMSOC_HAS_HPMSDK_ACMP=y;HPMSOC_HAS_HPMSDK_I2S=y;HPMSOC_HAS_HPMSDK_DAO=y;HPMSOC_HAS_HPMSDK_PDMLITE=y;HPMSOC_HAS_HPMSDK_MCAN=y;HPMSOC_HAS_HPMSDK_PTPC=y;HPMSOC_HAS_HPMSDK_QEIV2=y;HPMSOC_HAS_HPMSDK_QEOV2=y;HPMSOC_HAS_HPMSDK_PWMV2=y;HPMSOC_HAS_HPMSDK_RDC=y;HPMSOC_HAS_HPMSDK_SDM=y;HPMSOC_HAS_HPMSDK_PLB=y;HPMSOC_HAS_HPMSDK_SYNT=y;HPMSOC_HAS_HPMSDK_SEI=y;HPMSOC_HAS_HPMSDK_TRGM=y;HPMSOC_HAS_HPMSDK_MTG=y;HPMSOC_HAS_HPMSDK_VSC=y;HPMSOC_HAS_HPMSDK_CLC=y;HPMSOC_HAS_HPMSDK_ENET=y;HPMSOC_HAS_HPMSDK_USB=y;HPMSOC_HAS_HPMSDK_TSW=y;HPMSOC_HAS_HPMSDK_ESC=y;HPMSOC_HAS_HPMSDK_FEMC=y;HPMSOC_HAS_HPMSDK_FFA=y;HPMSOC_HAS_HPMSDK_SDP=y;HPMSOC_HAS_HPMSDK_PSEC=y;HPMSOC_HAS_HPMSDK_PMON=y;HPMSOC_HAS_HPMSDK_RNG=y;HPMSOC_HAS_HPMSDK_KEYM=y;HPMSOC_HAS_HPMSDK_OTP=y;HPMSOC_HAS_HPMSDK_SYSCTL=y;HPMSOC_HAS_HPMSDK_IOC=y;HPMSOC_HAS_HPMSDK_PLLCTLV2=y;HPMSOC_HAS_HPMSDK_PPOR=y;HPMSOC_HAS_HPMSDK_PCFG=y;HPMSOC_HAS_HPMSDK_PDGO=y;HPMSOC_HAS_HPMSDK_PGPR=y;HPMSOC_HAS_HPMSDK_BACC=y;HPMSOC_HAS_HPMSDK_BPOR=y;HPMSOC_HAS_HPMSDK_BCFG=y;HPMSOC_HAS_HPMSDK_BGPR=y;HPMSOC_HAS_HPMSDK_BSEC=y;HPMSOC_HAS_HPMSDK_RTC=y;HPMSOC_HAS_HPMSDK_BKEY=y;HPMSOC_HAS_HPMSDK_BMON=y;HPMSOC_HAS_HPMSDK_TAMP=y;HPMSOC_HAS_HPMSDK_MONO=y;HPMSOC_HAS_HPMSDK_PMP=y;HPM_SES_USE_SEGGER_LD=1;" debug_cpu_registers_file="..\..\hpm_sdk\soc\HPM6E00\HPM6E80\hpm_ses_riscv_cpu_regs.xml" debug_register_definition_file="..\..\hpm_sdk\soc\HPM6E00\HPM6E80\hpm_ses_reg.xml" debug_restrict_memory_access="No" gdb_server_write_timeout="300" link_symbol_definitions="_heap_size=0x4000;_stack_size=0x4000;_flash_size=0x3fc000;_extram_size=32M;_noncacheable_size=256K;" />
+  <configuration Name="Debug" c_preprocessor_definitions="DEBUG" gcc_debugging_level="Level 3" gcc_optimization_level="Level 2" gdb_server_allow_memory_access_during_execution="Yes" gdb_server_ignore_checksum_errors="No" gdb_server_register_access="General and Individual" />
+  <configuration Name="Release" c_preprocessor_definitions="NDEBUG" gcc_debugging_level="None" gcc_omit_frame_pointer="Yes" gcc_optimization_level="Level 2" />
+  <project Name="hpm_mctrl - hpm6e00evk">
+    <configuration LIBRARY_IO_TYPE="STD" Name="Common" RISCV_TOOLCHAIN_VARIANT="Standard" arm_assembler_variant="SEGGER" arm_compiler_variant="gcc" arm_linker_heap_size="0x4000" arm_linker_no_warn_on_mismatch="Yes" arm_linker_stack_size="0x4000" arm_linker_variant="SEGGER" arm_rtl_variant="SEGGER" build_generic_options_file_name="" build_output_file_name="$(OutDir)/demo$(EXE)" c_additional_options="-Wall;-Wundef;-Wno-format;-fomit-frame-pointer;-fno-builtin;-ffunction-sections;-fdata-sections;-g" c_user_include_directories="../../hpm_sdk/arch;../../hpm_sdk/arch/riscv/l1c;../../hpm_sdk/arch/riscv/intc;../../hpm_sdk/boards/hpm6e00evk;../../hpm_sdk/soc/HPM6E00/HPM6E80;../../hpm_sdk/soc/HPM6E00/ip;../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains;../../hpm_sdk/soc/HPM6E00/HPM6E80/boot;../../hpm_sdk/drivers/inc;../../hpm_sdk/utils;../../hpm_sdk/components/debug_console;../../hpm_sdk/components/adc;../../hpm_sdk;" debug_target_connection="GDB Server" gcc_all_warnings_command_line_options="-Wall;-Wextra;-Wno-format" gcc_cplusplus_language_standard="c++11" gcc_enable_all_warnings="Yes" gdb_server_autostart_server="Yes" gdb_server_command_line="$(ProjectDir)/../../tools/openocd/openocd.exe -f $(ProjectDir)/../../hpm_sdk/boards/openocd/probes/ft2232.cfg -f $(ProjectDir)/../../hpm_sdk/boards/openocd/soc/hpm6e80-dual-core.cfg -f $(ProjectDir)/../../hpm_sdk/boards/openocd/boards/hpm6e00evk.cfg" gdb_server_port="3333" gdb_server_reset_command="reset halt" gdb_server_type="Custom" heap_size="0x4000" libcxx="Yes" link_linker_script_file="..\..\hpm_sdk\soc\HPM6E00\HPM6E80\toolchains\segger\flash_xip.icf" link_use_linker_script_file="Yes" linker_output_format="bin" linker_printf_fmt_level="int" linker_printf_fp_enabled="Float" linker_printf_wchar_enabled="No" linker_printf_width_precision_supported="Yes" linker_scanf_character_group_matching_enabled="No" linker_scanf_fmt_level="int" linker_scanf_fp_enabled="No" post_build_command="&quot;$(OBJDUMP)&quot; -S -d &quot;$(OutDir)/demo$(EXE)&quot; &gt; &quot;$(OutDir)/demo.asm&quot;" project_directory="" project_type="Executable" rv_abi="ilp32" rv_arch_ext="" rv_arch_zba="Yes" rv_arch_zbb="Yes" rv_arch_zbc="Yes" rv_arch_zbs="Yes" rv_arch_zicsr="Yes" rv_arch_zifencei="Yes" rv_architecture="rv32imac" rv_debug_extensions="None" rv_toolchain_prefix="" stack_size="0x4000" target_device_name="HPM6E80xVMx" />
+    <configuration Name="Debug" arm_assembler_variant="gcc" arm_linker_variant="SEGGER" c_user_include_directories=".;../../../../Core/Inc;../../foc_driver" debug_target_connection="J-Link" link_linker_script_file="$(ProjectDir)/../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/segger/flash_xip.icf" linker_additional_files="" linker_print_memory_usage="Yes" rv_abi="ilp32" rv_architecture="rv32imac" target_interface_type="JTAG" />
+    <configuration Name="Release" c_user_include_directories=".;../../../../Core/Inc;../../foc_driver" debug_target_connection="J-Link" gcc_has_Oz_optimization_level="No" linker_printf_fp_enabled="No" target_interface_type="JTAG" target_loader_erase_all="No" />
+    <folder Name="application">
+      <file file_name="../../../../Core/Src/foc.c" />
+      <file file_name="../../../../Core/Src/math_ops.c" />
+      <file file_name="../../../../Core/Src/motion.c" />
+      <file file_name="../../../../Core/Src/cogging.c" />
+      <file file_name="../../../../Core/Src/position_sensor.c" />
+      <file file_name="../../../../Core/Src/fsm.c" />
+      <file file_name="../../../../Core/Src/calibration.c" />
+      <file file_name="../../../../Core/Src/scope.c" />
+      <file file_name="../../../../Core/Src/prefs_defs.c" />
+      <file file_name="../../../../Core/Src/prefs_codec.c" />
+      <file file_name="../../../../Core/Src/can.c" />
+      <file file_name="../../../../Core/Src/can_proto.c" />
+      <file file_name="../../../../Core/Src/can_mit.c" />
+      <file file_name="../../../../Core/Src/can_cyberbeast.c" />
+      <file file_name="../../../../Core/Src/endpoint.c" />
+      <file file_name="../../../../Core/Src/endpoint_serial.c" />
+      <file file_name="../../../../Core/Src/endpoint_defs.c" />
+      <file file_name="../../foc_driver/can_backend.c" />
+      <file file_name="../../../../Core/Src/main.c" /><file file_name="../../../../Core/Src/preference_writer.c" /></folder>
+    <folder Name="arch">
+      <folder Name="riscv">
+        <folder Name="l1c">
+          <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/arch/riscv/l1c" />
+          <file file_name="../../hpm_sdk/arch/riscv/l1c/hpm_l1c_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_l1c_drv.c$(OBJ)" />
+          </file>
+        </folder>
+      </folder>
+    </folder>
+    <folder Name="boards">
+      <folder Name="hpm6e00evk">
+        <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/boards/hpm6e00evk" />
+        <file file_name="../../hpm_sdk/boards/hpm6e00evk/board.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/board.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/boards/hpm6e00evk/pinmux.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/pinmux.c$(OBJ)" />
+        </file>
+      </folder>
+    </folder>
+    <folder Name="components">
+      <folder Name="debug_console">
+        <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/components/debug_console" />
+        <file file_name="../../hpm_sdk/components/debug_console/hpm_debug_console.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_debug_console.c$(OBJ)" />
+        </file>
+      </folder>
+    </folder>
+    <folder Name="drivers">
+      <folder Name="src">
+        <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/drivers/src" />
+        <file file_name="../../hpm_sdk/drivers/src/hpm_adc16_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_adc16_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_dmav2_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_dmav2_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_ewdg_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_ewdg_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_mcan_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_mcan_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_pcfg_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_pcfg_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_pllctlv2_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_pllctlv2_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_pmp_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_pmp_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_pwmv2_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_pwmv2_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_spi_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_spi_drv.c$(OBJ)" />
+        </file>
+        <file file_name="../../hpm_sdk/drivers/src/hpm_uart_drv.c">
+          <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_uart_drv.c$(OBJ)" />
+        </file>
+        </folder>
+    </folder>
+    <folder Name="foc_driver">
+      <file file_name="../../foc_driver/drv_adc.c" />
+      <file file_name="../../foc_driver/drv_pwm.c" />
+      <file file_name="../../foc_driver/drv_spi.c" />
+      </folder>
+    <folder Name="soc">
+      <folder Name="HPM6E00">
+        <folder Name="HPM6E80">
+          <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/soc/HPM6E00/HPM6E80" />
+          <folder Name="boot">
+            <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/soc/HPM6E00/HPM6E80/boot" />
+            <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/boot/hpm_bootheader.c">
+              <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_bootheader.c$(OBJ)" />
+            </file>
+          </folder>
+          <folder Name="toolchains">
+            <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/soc/HPM6E00/HPM6E80/toolchains" />
+            <folder Name="segger">
+              <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/soc/HPM6E00/HPM6E80/toolchains/segger" />
+              <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/segger/startup.s">
+                <configuration Name="Common" build_object_file_name="$(IntDir)/startup.s$(OBJ)" />
+              </file>
+            </folder>
+            <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/reset.c">
+              <configuration Name="Common" build_object_file_name="$(IntDir)/reset.c$(OBJ)" />
+            </file>
+            <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/trap.c">
+              <configuration Name="Common" build_object_file_name="$(IntDir)/trap.c$(OBJ)" />
+            </file>
+          </folder>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/hpm_clock_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_clock_drv.c$(OBJ)" />
+          </file>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/hpm_otp_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_otp_drv.c$(OBJ)" />
+          </file>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/hpm_qeiv2_soc_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_qeiv2_soc_drv.c$(OBJ)" />
+          </file>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/hpm_sysctl_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_sysctl_drv.c$(OBJ)" />
+          </file>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/hpm_trgm_soc_drv.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_trgm_soc_drv.c$(OBJ)" />
+          </file>
+          <file file_name="../../hpm_sdk/soc/HPM6E00/HPM6E80/system.c">
+            <configuration Name="Common" build_object_file_name="$(IntDir)/system.c$(OBJ)" />
+          </file>
+        </folder>
+      </folder>
+    </folder>
+    <folder Name="utils">
+      <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/utils" />
+      <file file_name="../../hpm_sdk/utils/hpm_crc32.c">
+        <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_crc32.c$(OBJ)" />
+      </file>
+      <file file_name="../../hpm_sdk/utils/hpm_ffssi.c">
+        <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_ffssi.c$(OBJ)" />
+      </file>
+      <file file_name="../../hpm_sdk/utils/hpm_swap.c">
+        <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_swap.c$(OBJ)" />
+      </file>
+    </folder>
+  </project>
+</solution>

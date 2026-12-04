@@ -1,0 +1,239 @@
+
+#include "hpm_spi_drv.h"
+#ifdef HPMSOC_HAS_HPMSDK_DMAV2
+#include "hpm_dmav2_drv.h"
+#else
+#include "hpm_dma_drv.h"
+#endif
+#include "hpm_dmamux_drv.h"
+#include "hpm_trgm_drv.h"
+#include "board.h"
+
+#include "drv_spi.h"
+
+
+#define MT_SPI                          HPM_SPI0
+#define MT_SPI_SCLK_FREQ                (10000000UL)
+#define MT_SPI_DMA                      BOARD_APP_HDMA
+#define MT6835_READ_CMD                 (0x30U)
+#define MT6835_ANGLE_ADDR               (0x03U)
+#define MT_SPI_RX_DMA_REQ               HPM_DMA_SRC_SPI0_RX
+#define MT_SPI_TX_DMA_REQ               HPM_DMA_SRC_SPI0_TX
+#define MT_SPI_RX_DMA_CH                3
+#define MT_SPI_TX_DMA_CH                2
+#define MT_SPI_RX_DMAMUX_CH             DMA_SOC_CHN_TO_DMAMUX_CHN(MT_SPI_DMA, MT_SPI_RX_DMA_CH)
+#define MT_SPI_TX_DMAMUX_CH             DMA_SOC_CHN_TO_DMAMUX_CHN(MT_SPI_DMA, MT_SPI_TX_DMA_CH)
+
+
+/* data width definition */
+#define MT_SPI_DATA_LEN_IN_BIT          (24U)
+#define MT_SPI_DATA_LEN_IN_BYTE         (1U)
+#define MT_SPI_DMA_TRANS_DATA_WIDTH     DMA_TRANSFER_WIDTH_WORD
+
+
+#define SPI_TEST_DMA_TX_CH              (2U)
+#define SPI_TEST_DMA_RX_CH              (3U)
+#define SPI1_TX_DMA_CH                  (4U)
+#define SPI1_RX_DMA_CH                  (5U)
+#define SPI1_TX_DMAMUX_CH               DMA_SOC_CHN_TO_DMAMUX_CHN(MT_SPI_DMA, SPI1_TX_DMA_CH)
+#define SPI1_RX_DMAMUX_CH               DMA_SOC_CHN_TO_DMAMUX_CHN(MT_SPI_DMA, SPI1_RX_DMA_CH)
+
+ATTR_PLACE_AT(".fast_ram")              volatile uint32_t enc_spi_buff[16];
+ATTR_PLACE_AT(".fast_ram")              uint32_t spi_cmddata;
+// 
+
+
+#include "hpm_pwmv2_drv.h"
+int spi_dma_read_init(SPI_Type *ptr)
+{
+    spi_timing_config_t timing_config = {0};
+    spi_format_config_t format_config = {0};
+    spi_control_config_t control_config = {0};
+    hpm_stat_t stat;
+    uint32_t spi_clcok;
+    uint32_t spi_tx_trans_count, spi_rx_trans_count;
+    uint32_t init_addr = MT6835_ANGLE_ADDR;
+    
+    for (int i = 0; i < 16; i++)
+    {
+        enc_spi_buff[i] = 0;
+    } 
+    spi_clcok = board_init_spi_clock(ptr);
+    
+    /* set SPI sclk frequency for master */
+    spi_master_get_default_timing_config(&timing_config);
+    timing_config.master_config.cs2sclk = spi_cs2sclk_half_sclk_4;
+    timing_config.master_config.clk_src_freq_in_hz = spi_clcok;
+    timing_config.master_config.sclk_freq_in_hz = MT_SPI_SCLK_FREQ;
+    if (status_success != spi_master_timing_init(ptr, &timing_config))
+    {
+        DRV_SPI_ASSERT(0);
+    }
+
+    /* set SPI format config for master */
+    spi_master_get_default_format_config(&format_config);
+    format_config.master_config.addr_len_in_bytes = 1U;
+    format_config.common_config.data_len_in_bits = MT_SPI_DATA_LEN_IN_BIT;
+    format_config.common_config.data_merge = false;
+    format_config.common_config.mosi_bidir = false;
+    format_config.common_config.lsb = false;
+    format_config.common_config.mode = spi_master_mode;
+    format_config.common_config.cpol = spi_sclk_high_idle;
+    format_config.common_config.cpha = spi_sclk_sampling_even_clk_edges;
+    spi_format_init(ptr, &format_config);
+
+    /* set SPI control config for master */
+    spi_master_get_default_control_config(&control_config);
+    control_config.master_config.cmd_enable = true;      // 开启硬件自动发送CMD
+    control_config.master_config.addr_enable = true;     // 开启硬件自动发送ADDR
+    control_config.master_config.addr_phase_fmt = spi_address_phase_format_single_io_mode;
+    control_config.common_config.tx_dma_enable = false;
+    control_config.common_config.rx_dma_enable = true;
+    control_config.common_config.trans_mode = spi_trans_read_only;
+    control_config.common_config.data_phase_fmt = spi_single_io_mode;
+    control_config.common_config.dummy_cnt = spi_dummy_count_1;
+    control_config.common_config.cs_index = spi_cs_0;
+    spi_tx_trans_count = 0;
+    spi_rx_trans_count = 1;
+    stat = spi_control_init(ptr, &control_config, spi_tx_trans_count, spi_rx_trans_count);
+    if (stat == status_success) {
+        stat = spi_write_address(ptr, spi_master_mode, &control_config, &init_addr);
+    }
+    if (stat == status_success) {
+        spi_enable_dma(ptr, spi_rx_dma_enable);
+    }
+    if (stat != status_success)
+    {
+        DRV_SPI_ASSERT(0);
+    }
+
+    return 0;
+}
+
+void dma_transfer_SPI_config(SPI_Type *ptr)
+{
+    uint8_t dma_tx_ch = 0;
+    uint8_t dma_rx_ch = 0;
+    dma_channel_config_t ch_config = {0};
+
+    if (ptr == HPM_SPI0)
+        dma_disable_channel(BOARD_APP_HDMA, SPI_TEST_DMA_TX_CH);
+    else
+        dma_disable_channel(BOARD_APP_HDMA, SPI1_TX_DMA_CH);
+    if (ptr == HPM_SPI0)
+        dma_disable_channel(BOARD_APP_HDMA, SPI_TEST_DMA_RX_CH);
+    else
+        dma_disable_channel(BOARD_APP_HDMA, SPI1_RX_DMA_CH);
+    // dma_reset(BOARD_APP_HDMA);  // 注释掉，避免清除串口DMA配置
+    spi_cmddata = MT6835_READ_CMD;
+
+    dma_default_channel_config(BOARD_APP_HDMA, &ch_config);
+    ch_config.src_addr = core_local_mem_to_sys_address(HPM_CORE0, (uint32_t)&spi_cmddata);
+    ch_config.dst_addr = (uint32_t)&ptr->CMD;
+    ch_config.src_mode = DMA_HANDSHAKE_MODE_HANDSHAKE;
+    ch_config.src_width = DMA_TRANSFER_WIDTH_WORD;
+    ch_config.src_addr_ctrl = DMA_ADDRESS_CONTROL_FIXED;
+    ch_config.src_burst_size = DMA_NUM_TRANSFER_PER_BURST_1T;
+    ch_config.dst_width = DMA_TRANSFER_WIDTH_WORD;
+    ch_config.dst_addr_ctrl = DMA_ADDRESS_CONTROL_FIXED;
+    ch_config.dst_mode = DMA_HANDSHAKE_MODE_NORMAL;
+    ch_config.size_in_byte = 4;
+    ch_config.en_infiniteloop = true;
+
+    if (ptr == HPM_SPI0)
+    {
+        dma_tx_ch = SPI_TEST_DMA_TX_CH;
+        dma_rx_ch = SPI_TEST_DMA_RX_CH;
+    }
+    else
+    {
+        dma_tx_ch = SPI1_TX_DMA_CH;
+        dma_rx_ch = SPI1_RX_DMA_CH;
+    }
+
+    if (status_success != dma_setup_channel(BOARD_APP_HDMA, dma_tx_ch, &ch_config, false))
+    {
+        return;
+    }
+
+    dma_default_channel_config(BOARD_APP_HDMA, &ch_config);
+    ch_config.src_addr = core_local_mem_to_sys_address(HPM_CORE0, (uint32_t)&ptr->DATA);
+    if (ptr == HPM_SPI0)
+    {
+        ch_config.dst_addr = core_local_mem_to_sys_address(HPM_CORE0, (uint32_t)&enc_spi_buff[0]);
+    }
+    else
+    {
+        ch_config.dst_addr = core_local_mem_to_sys_address(HPM_CORE0, (uint32_t)&enc_spi_buff[1]);
+    }
+    ch_config.src_mode = DMA_HANDSHAKE_MODE_HANDSHAKE;
+    ch_config.src_width = DMA_TRANSFER_WIDTH_WORD;
+    ch_config.src_addr_ctrl = DMA_ADDRESS_CONTROL_FIXED;
+    ch_config.src_burst_size = DMA_NUM_TRANSFER_PER_BURST_1T;
+    ch_config.dst_width = DMA_TRANSFER_WIDTH_WORD;
+    ch_config.dst_addr_ctrl = DMA_ADDRESS_CONTROL_FIXED;
+    ch_config.dst_mode = DMA_HANDSHAKE_MODE_NORMAL;
+    ch_config.size_in_byte = 4;
+    ch_config.en_infiniteloop = true;
+
+    if (status_success != dma_setup_channel(BOARD_APP_HDMA, dma_rx_ch, &ch_config, false))
+    {
+        return;
+    }
+}
+
+void SPI0_init_pins(void)
+{
+    HPM_IOC->PAD[IOC_PAD_PC06].FUNC_CTL = IOC_PC06_FUNC_CTL_SPI0_MISO;
+    HPM_IOC->PAD[IOC_PAD_PC07].FUNC_CTL = IOC_PC07_FUNC_CTL_SPI0_MOSI;
+    HPM_IOC->PAD[IOC_PAD_PC04].FUNC_CTL = IOC_PC04_FUNC_CTL_SPI0_SCLK | IOC_PAD_FUNC_CTL_LOOP_BACK_MASK;
+    HPM_IOC->PAD[IOC_PAD_PC05].FUNC_CTL = IOC_PC05_FUNC_CTL_SPI0_CS_0;
+}
+
+void SPI1_init_pins(void)
+{
+    HPM_IOC->PAD[IOC_PAD_PC12].FUNC_CTL = IOC_PC12_FUNC_CTL_SPI1_MISO;
+    HPM_IOC->PAD[IOC_PAD_PC13].FUNC_CTL = IOC_PC13_FUNC_CTL_SPI1_MOSI;
+    HPM_IOC->PAD[IOC_PAD_PC10].FUNC_CTL = IOC_PC10_FUNC_CTL_SPI1_SCLK | IOC_PAD_FUNC_CTL_LOOP_BACK_MASK;
+    HPM_IOC->PAD[IOC_PAD_PC11].FUNC_CTL = IOC_PC11_FUNC_CTL_SPI1_CS_0;
+}
+
+void MT6701_enc_init(void)
+{
+    SPI0_init_pins();
+    SPI1_init_pins();
+    spi_dma_read_init(HPM_SPI0);
+    spi_dma_read_init(HPM_SPI1);
+    trgm_dma_request_config(HPM_TRGM0, TRGM_DMACFG_2, HPM_TRGM0_DMA_SRC_PWM0_REQ0);
+    trgm_dma_request_config(HPM_TRGM0, TRGM_DMACFG_3, HPM_TRGM0_DMA_SRC_PWM0_REQ1);
+    dmamux_config(BOARD_APP_DMAMUX, MT_SPI_TX_DMAMUX_CH, HPM_DMA_SRC_MOT_2, true);
+    dmamux_config(BOARD_APP_DMAMUX, MT_SPI_RX_DMAMUX_CH, MT_SPI_RX_DMA_REQ, true);
+    dmamux_config(BOARD_APP_DMAMUX, SPI1_TX_DMAMUX_CH, HPM_DMA_SRC_MOT_3, true);
+    dmamux_config(BOARD_APP_DMAMUX, SPI1_RX_DMAMUX_CH, HPM_DMA_SRC_SPI1_RX, true);
+    dma_transfer_SPI_config(HPM_SPI0);
+    dma_transfer_SPI_config(HPM_SPI1);
+    dma_enable_channel(BOARD_APP_HDMA, SPI_TEST_DMA_TX_CH);
+    dma_enable_channel(BOARD_APP_HDMA, SPI_TEST_DMA_RX_CH);
+    dma_enable_channel(BOARD_APP_HDMA, SPI1_TX_DMA_CH);
+    dma_enable_channel(BOARD_APP_HDMA, SPI1_RX_DMA_CH);
+}
+
+int motor_encoder_read(unsigned secondary, uint16_t *count)
+{
+    unsigned channel = secondary ? SPI1_RX_DMA_CH : SPI_TEST_DMA_RX_CH;
+    uint32_t status = dma_check_transfer_status(BOARD_APP_HDMA, channel);
+    uint32_t word = enc_spi_buff[secondary ? 1 : 0];
+    if (!(status & DMA_CHANNEL_STATUS_TC) ||
+        (status & (DMA_CHANNEL_STATUS_ERROR | DMA_CHANNEL_STATUS_ABORT)) ||
+        (word & 7U)) {
+        return 0;
+    }
+    /* 21 angle bits above 3 status bits; robot_mc uses a 16-bit turn. */
+    *count = (uint16_t)(word >> 8);
+    return 1;
+}
+
+void EncSPI_Init(void)
+{
+    MT6701_enc_init();
+}

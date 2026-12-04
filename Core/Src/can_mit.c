@@ -10,6 +10,7 @@
  */
 
 #include "can.h"
+#include "motor_io.h"
 #include "structs.h"
 #include "user_config.h"
 #include "math_ops.h"
@@ -21,7 +22,7 @@ extern uint32_t _reboot_cookie;
 static bool can_mit_is_for_me(const can_frame_t *f)
 {
     return !f->is_remote
-        && (f->id_type == FDCAN_STANDARD_ID)
+        && (f->id_type == CAN_STANDARD_ID)
         && ((f->id & 0x7Fu) == ((uint32_t)CAN_ID & 0x7Fu));
 }
 
@@ -31,7 +32,7 @@ static void can_mit_rx(const can_frame_t *f, bool from_bridge)
 
     /* 旧协议只走 11-bit 标准帧；CYBERBEAST 的扩展帧即使被同一过滤器收进来，
      * 也由协议层各自丢弃 */
-    if (f->id_type != FDCAN_STANDARD_ID) { return; }
+    if (f->id_type != CAN_STANDARD_ID) { return; }
     if (f->is_remote) { return; }
 
     /* SLCAN 模式下硬件接受全部标准帧；这里必须自己按节点号过滤，否则别的节点
@@ -68,9 +69,9 @@ static void can_mit_rx(const can_frame_t *f, bool from_bridge)
             } else if (special && (f->data[7] == 0xFE)) {
                 update_fsm(&state, ZERO_CMD);
             } else if (special && (f->data[7] == 0xFF)) {
-                __asm volatile ("CPSID I\n\t":::"memory");   // disable interrupts
+                (void)motor_irq_save();   // disable interrupts
                 _reboot_cookie = 0xDEADBEEF;
-                NVIC_SystemReset();
+                motor_reset();
             } else {
                 unpack_cmd(f, controller.commands);           // Unpack commands
                 controller.timeout = 0;                       // Reset timeout counter

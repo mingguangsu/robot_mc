@@ -10,23 +10,37 @@
 #include "prefs_codec.h"
 #include "prefs_defs.h"
 #include "user_config.h"	// CAN_TIMEOUT (v1 schema unit migration)
-#include "n32h47x_48x_flash.h"
-#include "n32h47x_48x_iwdg.h"	// the save kicks the watchdog itself, the ISR is masked
+#include "board.h"
+#include "hpm_romapi.h"
+#include "hpm_l1c_drv.h"
+#include "motor_io.h"
 
-/* 两个 8 KB 页做 ping-pong。v2 块是 ID-keyed TLV，当前约 1 KB，一页足够。
- * 注意：链接脚本把 app 限制在 0x7C000，配置页 0x0807C000/0x0807E000 必须由
- * bootloader 保留（只擦 app 区）。 */
-#define N_SECTORS			2
-#define PREFS_PAGE_SIZE		8192u
-static const uint32_t sector_addr[N_SECTORS] = {0x0807C000, 0x0807E000};
-
+#define N_SECTORS 2
+#define PREFS_PAGE_SIZE 8192u
+/* Two 8 KiB slots below 4 MiB, reserved in the HPM linker script. */
+static const uint32_t sector_addr[2] = {0x803fc000U, 0x803fe000U};
+static xpi_nor_config_t flash_config;
+static int flash_ready;
 static int block_valid(int sector, uint32_t *sequence, uint16_t *payload_len){
 	return prefs_block_valid((const uint8_t *)sector_addr[sector], PREFS_PAGE_SIZE,
 	                         sequence, payload_len);
 }
 
 void preference_writer_load(PreferenceWriter *pr){
-	uint32_t seq[N_SECTORS];
+	xpi_nor_config_option_t option;
+    memcpy(&option, (const void *)0x80000400U, sizeof(option));
+    unsigned mask = motor_irq_save();
+    flash_ready = rom_xpi_nor_auto_config(HPM_XPI0, &flash_config, &option) == status_success;
+    motor_irq_restore(mask);
+    if (!flash_ready) return;
+    uint32_t size, sector;
+    if (rom_xpi_nor_get_property(HPM_XPI0, &flash_config, xpi_nor_property_total_size, &size) != status_success ||
+        rom_xpi_nor_get_property(HPM_XPI0, &flash_config, xpi_nor_property_sector_size, &sector) != status_success ||
+        size < 0x400000U || sector == 0 || PREFS_PAGE_SIZE % sector != 0) {
+        flash_ready = 0;
+        return;
+    }
+    uint32_t seq[N_SECTORS];
 	uint16_t plen[N_SECTORS];
 	int valid[N_SECTORS];
 
@@ -62,36 +76,13 @@ void preference_writer_load(PreferenceWriter *pr){
 	pr->loaded = 0;
 }
 
-/* Wait until the flash controller reports that no operation is in progress.
- * The UM requires this before writing any FLASH register: both
- * FLASH_EraseOnePage() and FLASH_ProgramdoubleWord() start with
- * FLASH_ClearFlag(), i.e. a write to FLASH->STS, and writing any Flash register
- * while FLASH_STS.BUSY is set is not allowed ("当 FLASH_STS.BUSY 为'1'时，不能对
- * 任何 Flash 寄存器执行写操作").  Such a write can leave the controller wedged,
- * and from then on every flash access - including every instruction fetch -
- * suspends the CPU, which is the hang seen on the bench.  Reading FLASH->STS
- * while BUSY is safe: that read is itself the access which gets stalled until
- * the operation finishes. */
-static int flash_wait_idle(void){
-	uint32_t timeout = EraseTimeout;
-	while(timeout-- != 0){
-		if(FLASH_GetSTS() != FLASH_BUSY){return 1;}
-	}
-	return 0;
-}
-
-/* One 64-bit program, with the idle check the SDK omits at entry */
-static int flash_program64(uint32_t address, uint32_t data0, uint32_t data1){
-	return flash_wait_idle() && (FLASH_ProgramdoubleWord(address, data0, data1) == FLASH_EOP);
-}
-
 int preference_writer_save(PreferenceWriter *pr){
 	int target = !pr->active_sector;
 	uint32_t base = sector_addr[target];
 	uint32_t sequence = pr->sequence + 1;
 	const uint8_t *old_block = pr->loaded
 	                         ? (const uint8_t *)sector_addr[pr->active_sector] : NULL;
-	static uint8_t work[PREFS_HEADER_LEN + PREFS_MAX_PAYLOAD];
+	static _Alignas(4) uint8_t work[PREFS_HEADER_LEN + PREFS_MAX_PAYLOAD];
 	size_t out_len = 0;
 	int ok = 0;
 
@@ -102,51 +93,17 @@ int preference_writer_save(PreferenceWriter *pr){
 		return 0;
 	}
 
-	/* The erase + program sequence has to be atomic with respect to every other
-	 * flash access, so interrupts are masked for all of it:
-	 *  - one 64-bit program means "write two words to one flash address" (UM) -
-	 *    the two stores must be issued back to back with nothing in between;
-	 *  - while BUSY is set, any flash access (an instruction fetch, or an
-	 *    exception's vector fetch) suspends the CPU until the operation ends.
-	 * An interrupt taken between those two stores therefore stalls the CPU inside
-	 * the vector fetch while the controller waits for a second word that can never
-	 * be written - a permanent deadlock.  The watchdog cannot break it either: it
-	 * is kicked from the control ISR, which can no longer run, so the chip is
-	 * reset a few seconds later and the save silently never lands.
-	 *
-	 * The whole save is a few hundred milliseconds, inside the ~4 s watchdog
-	 * window, and the caller (save_preferences in fsm.c) only runs this from the
-	 * main loop, with the gate drive off.  The watchdog is kicked from here
-	 * because the masked ISR cannot do it. */
-	IWDG_ReloadKey();
-	__disable_irq();
-
-	if(flash_wait_idle()){
-		FLASH_Unlock();
-		ok = (FLASH_EraseOnePage(base) == FLASH_EOP);
-		for(size_t off = 0; ok && (off < out_len); off += 8){
-			uint32_t w0 = (uint32_t)work[off]
-			            | ((uint32_t)work[off + 1] << 8)
-			            | ((uint32_t)work[off + 2] << 16)
-			            | ((uint32_t)work[off + 3] << 24);
-			uint32_t w1 = 0xFFFFFFFFu;
-			if((off + 4) < out_len){
-				w1 = (uint32_t)work[off + 4]
-				   | ((uint32_t)work[off + 5] << 8)
-				   | ((uint32_t)work[off + 6] << 16)
-				   | ((uint32_t)work[off + 7] << 24);
-			}
-			ok = flash_program64(base + (uint32_t)off, w0, w1);
-			IWDG_ReloadKey();	// the control ISR is masked and cannot kick it
-		}
-		flash_wait_idle();	// let the last program finish before touching CTRL again
-		FLASH_Lock();
-	}
-
-	__enable_irq();
-	IWDG_ReloadKey();
-
-	if(!ok){return 0;}		// caller keeps the previous block as the active one
+	if (!flash_ready) return 0;
+    unsigned mask = motor_irq_save();
+    uint32_t offset = base - 0x80000000U;
+    motor_watchdog_feed();
+    ok = rom_xpi_nor_erase(HPM_XPI0, xpi_xfer_channel_auto, &flash_config, offset, PREFS_PAGE_SIZE) == status_success;
+    if (ok) ok = rom_xpi_nor_program(HPM_XPI0, xpi_xfer_channel_auto, &flash_config,
+                                     (const uint32_t *)work, offset, out_len) == status_success;
+    l1c_dc_invalidate(base, PREFS_PAGE_SIZE);
+    motor_irq_restore(mask);
+    motor_watchdog_feed();
+    if(!ok){return 0;}		// caller keeps the previous block as the active one
 
 	/* Verify what actually landed in flash before pointing at it */
 	uint32_t check_seq;

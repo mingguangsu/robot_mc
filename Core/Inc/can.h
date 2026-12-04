@@ -32,7 +32,7 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-extern FDCAN_InitType hcan1;
+
 
 /* USER CODE BEGIN Private defines */
 
@@ -59,19 +59,7 @@ extern FDCAN_InitType hcan1;
 #define CAN_FD_BAUD_THRESHOLD	1000000u	// > this is CAN FD, <= is Classic
 #define CAN_FD_NOMINAL_BAUD		1000000u	// FD arbitration phase is fixed at 1 Mbit/s
 
-/* A CAN frame, protocol independent.  len is in bytes (already decoded from
- * the DLC), id_type is FDCAN_STANDARD_ID or FDCAN_EXTENDED_ID */
-#define CAN_MAX_FRAME_BYTES		64
-
-typedef struct{
-	uint32_t id;
-	uint32_t id_type;
-	uint8_t  len;
-	uint8_t  is_remote;
-	uint8_t  is_fd;
-	uint8_t  is_brs;
-	uint8_t  data[CAN_MAX_FRAME_BYTES];
-} can_frame_t;
+#include "can_transport.h"
 
 //#define P_MIN -12.5f
 //#define P_MAX 12.5f
@@ -184,21 +172,19 @@ typedef struct{
 	uint8_t id;
 	uint8_t data[CAN_MAX_FRAME_BYTES];
 	uint8_t reply_var_a, reply_var_b;	// telemetry reply content, set by CAN_OP_SET_REPLY_FORMAT
-	FDCAN_TxHeaderType tx_header;
+	uint32_t dest_id;
+	uint8_t len;
 }CANTxMessage ;
 
 /* Hardware layer (can.c) */
-void MX_CAN1_Init(void);		// clocks/pins + FDCAN_Init from CAN_PROT/CAN_BAUD
+void motor_can_start(void);		// clocks/pins + FDCAN_Init from CAN_PROT/CAN_BAUD
 void can_rx_init(void);			// acceptance filters for the active protocol
 void can_tx_init(CANTxMessage *msg);
 uint8_t can_active_prot(void);	// 0 = legacy, 1 = CYBERBEAST (what is really running)
 bool can_is_fd(void);			// true when the peripheral runs CAN FD
 uint32_t can_active_baud(void);	// bit/s of the phase that carries data
 bool can_send_frame(uint32_t id, uint32_t id_type, const uint8_t *data, uint8_t len);
-bool can_send_frame_ex(uint32_t id, uint32_t id_type, bool remote, bool fd, bool brs,
-                       const uint8_t *data, uint8_t len);
 bool can_send_legacy(CANTxMessage *msg);
-bool can_rx_fetch(can_frame_t *f);	// pop one frame from FIFO0 (ISR context)
 
 /* Protocol dispatch (can_proto.c) */
 typedef struct{

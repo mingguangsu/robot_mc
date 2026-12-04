@@ -27,6 +27,7 @@
  */
 
 #include "can.h"
+#include "motor_io.h"
 #include "can_cyberbeast.h"
 #include "can_cyberbeast_codec.h"
 #include "endpoint_defs.h"
@@ -213,7 +214,7 @@ static bool cb_send(uint8_t pri, uint8_t msgtype, uint8_t dest, uint8_t seq,
 {
     if (CAN_ID <= 0) { return false; }
     return can_send_frame(cb_make_id(pri, msgtype, dest, (uint8_t)CAN_ID, seq),
-                          FDCAN_EXTENDED_ID, data, len);
+                          CAN_EXTENDED_ID, data, len);
 }
 
 /* 该帧是否发给本节点：Dest 单播 / 位掩码广播 / 0xFF 全局广播 */
@@ -521,12 +522,12 @@ static void cb_stop_motor(void)
 static void cb_reset_device(void)
 {
     extern uint32_t _reboot_cookie;
-    __asm volatile ("CPSID I\n\t":::"memory");
+    (void)motor_irq_save();
     /* 必须是普通复位：0xDEADBEEF 在 main.c 的 early_start_checks() 里是
      * “进入 DFU bootloader”的 cookie（那是旧协议 0xFF 特殊命令的语义）。
      * 42 表示正常启动，避免多一次复位。 */
     _reboot_cookie = 42;
-    NVIC_SystemReset();
+    motor_reset();
 }
 
 /* ---- 参数访问（SDO）--------------------------------------------------- */
@@ -998,17 +999,17 @@ static void cb_dispatch(const can_frame_t *f)
 
 static bool cb_is_for_me_frame(const can_frame_t *f)
 {
-    return (f->id_type == FDCAN_EXTENDED_ID) && !f->is_remote && cb_is_for_me(f->id);
+    return (f->id_type == CAN_EXTENDED_ID) && !f->is_remote && cb_is_for_me(f->id);
 }
 
 static bool cb_is_broadcast_frame(const can_frame_t *f)
 {
-    return (f->id_type == FDCAN_EXTENDED_ID) && cb_is_broadcast(f->id);
+    return (f->id_type == CAN_EXTENDED_ID) && cb_is_broadcast(f->id);
 }
 
 static void cb_rx(const can_frame_t *f, bool from_bridge)
 {
-    if (f->id_type != FDCAN_EXTENDED_ID) { return; }
+    if (f->id_type != CAN_EXTENDED_ID) { return; }
     if (f->is_remote) { return; }
     if (!cb_is_for_me(f->id)) { return; }
 
