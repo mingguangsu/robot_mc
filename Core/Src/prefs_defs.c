@@ -127,7 +127,7 @@ void config_apply_defaults(void){
 	I_MAX = I_MAX_LIMIT;
 	I_FW_MAX = 0.0f;
 	I_MAX_CONT = 14.0f;
-	I_CAL = 5.0f;
+	I_CAL = 0.5f;
 	THETA_MIN = 0.0f;
 	THETA_MAX = 0.0f;
 	P_MAX = 0.0f;

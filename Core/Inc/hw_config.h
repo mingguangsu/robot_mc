@@ -2,7 +2,7 @@
 #define HW_CONFIG_H
 
 /* Board calibration values are provisional until HPM bench verification. */
-#define INVERT_DTC 1
+#define INVERT_DTC 		0
 #define ENC_CPR			65536				// Encoder counts per revolution
 #define INV_CPR			1.0f/ENC_CPR
 /* 齿轮式双编的第二路编码器（输出轴侧）：同一颗 KTH7823、同一个 SPI1，只是 NSS

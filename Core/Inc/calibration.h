@@ -44,8 +44,8 @@
  *
  * Test current: I_CAL clamped to I_MAX (the board current limit).
  */
-#define CAL_I_MIN			0.2f		// [A] minimum usable test current
-#define CAL_V_MAX			2.0f		// [V] inductance probe amplitude (voltage toggled every cycle)
+#define CAL_I_MIN			0.1f		// [A] minimum usable test current
+#define CAL_V_MAX			0.5f		// [V] inductance probe amplitude (voltage toggled every cycle)
 #define CAL_LOCK_V_MAX		12.0f		// [V] DC clamp for the R integrator and the Ld/Lq rotor lock
 #define CAL_FLUX_V_MAX		10.0f		// [V] voltage clamp while spinning for the flux measurement
 /* CAL_V_MAX is the toggle amplitude, tuned for the motors on this board
