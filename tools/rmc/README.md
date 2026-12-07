@@ -212,6 +212,8 @@ rmc bench --channel COM7 --enable --input-mode 5 --can-timeout 300 --save
 
 ## 固件升级（CAN OTA，`rmc flash`）
 
+本节 Flash 升级示例适用于 N32 OpenBootloader。当前 HPM 工程使用 SEGGER/J-Link 烧录，`rmc flash` 尚未适配 HPM。
+
 固件分两段：`0x08000000` 起 32 KB 是 **OpenBootloader**，App 在 `0x08008000`。
 `rmc flash` 把 `tools/blcan.py` 的整套流程收进一条命令：让设备停在 bootloader
 （`action.enter_bootloader_mode`）→ 握手 → 按镜像擦页 → 分块写 → 回读校验 →

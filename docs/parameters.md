@@ -14,7 +14,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.i_bw` | 1 | float | rw | Hz | 100.0 .. 4000.0 | 2000.0 | 是 | 电流环目标穿越频率（Hz）：P/I 增益由标定的 config.r_phase / config.l_d / config.l_q 与 V_PER_CMD 推导（极点对消），与电机无关，写入后立即重算、无需重启（未标定 r_phase=0 时退回编译期常量）。实际穿越约 0.78×（2 拍 ADC→占空比延迟）；台架实测（d 轴，36.8 V）：1000→776 Hz/PM 79°，2000→1544 Hz/PM 68°，4000→3032 Hz/PM 48° |
 | `config.dt_comp` | 266 | float | rw |  | 0.0 .. 0.012 | 0.008 | 是 | 死区补偿强度：每桥臂注入的**占空比当量** Ve/v_bus（0 = 关闭）。硬件死区 = tim.c 的 DeadTime 20 tick / 一个周期 6000 tick = 0.00333；出厂默认 0.008 是本板实测的**死区 + 器件压降合计当量**（换功率板/FET 必须按 docs/DEV.md 的 d 轴静态 V/I 拟合重测：把截距 V0 压到 ≈0 的取值）。与母线电压无关，母线波动时自动跟随，中断里不读 v_bus、不做除法。⚠ 不要为了补得更干净往上加：实测 0.012 零电流残差就翻倍，≥0.016 会把死区翻成反向增益（低偏置 ∠L 从 −90° 跳到 +96°）、在零电流处起极限环，所以上限钳在 0.012。算法与符号约定见 Core/Inc/dtc_comp.h |
 | `config.dt_comp_tol` | 267 | float | rw | A | 0.01 .. 5.0 | 0.5 | 是 | 死区补偿的符号平滑宽度（A）：\|i\| < tol 时补偿量随电流线性过渡到 0，避免相电流过零时补偿来回跳变。**必须大于采样时刻的电流纹波幅值**，否则符号每拍翻转、补偿自己变成扰动源（本机 36.8 V 时实测：0.2 A → 近零电流残差 ×10、低偏置穿越 857 Hz；0.5 A → 残差正常、穿越 1097 Hz；1.0/2.0 A 又把补偿稀释成 765/652 Hz）。默认 0.5 |
-| `config.i_max` | 2 | float | rw | A | 0.0 .. `I_MAX_LIMIT` | I_MAX_LIMIT | 是 | 相电流限幅（硬上限 12A，即 hw_config.h 的 I_MAX_LIMIT；出厂默认 = 该上限）。过流锁存阈值 = 1.5×该值（18 A），仍低于 ±27.5 A 的采样饱和点 |
+| `config.i_max` | 2 | float | rw | A | 0.0 .. `I_MAX_LIMIT` | I_MAX_LIMIT | 是 | 相电流指令限幅，默认采用板级峰值上限 60 A。软件过流锁存阈值为设定值的 1.2 倍。 |
 | `config.i_fw_max` | 3 | float | rw | A | 0.0 .. 33.0 | 0.0 | 是 | 弱磁电流上限 |
 | `config.i_max_cont` | 4 | float | rw | A | 0.0 .. 40.0 | 14.0 | 是 | 连续电流上限 |
 | `config.i_cal` | 5 | float | rw | A | 0.0 .. 20.0 | 5.0 | 是 | 标定电流（编码器/R/L/Ld-Lq/磁链共用；测量时限制在 i_max 以内） |
@@ -50,7 +50,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.tune_margin` | 160 | float | rw | x | 0.2 .. 5.0 | 0.94 | 是 | action.tune_gains 对速度环增益的放大系数。线性公式给的是惯性主导时的值，摩擦/齿隙大的关节要放大；只放大速度环，pos_gain 不受影响。1 = 纯公式。2026-11-16 台架（GR 9、pll_bandwidth 3000、P-only 5 rad/s 阶跃）：0.94 给出 vel_gain 1.40（过冲 15%）、1 rad/s 带输入整形过冲 5%、稳态误差 0.05%；P-only 扫描：vel_gain 1.0→2.4%、1.3→7.3%、1.6→20%、2.23→38%（= margin 1.5 那档），再高就是把速度反馈噪声直接放大成电流噪声 |
 | `config.vel_loop_prescaler` | 143 | int32 | rw |  | 1 .. 100 | 5 | 是 | 速度环分频：控制环 40 kHz / 该值 = 速度环频率（默认 5 → 8 kHz）；1 = 全速 40 kHz |
 | `config.pos_loop_prescaler` | 144 | int32 | rw |  | 1 .. 100 | 2 | 是 | 位置环分频：速度环 / 该值 = 位置环频率（默认 2 → 4 kHz）；位置环只在速度环执行的拍里执行 |
-| `config.gr` | 14 | float | rw |  | ≥ 0.001 | 9.0 | 是 | 减速比：转子圈 / 输出圈（门极关闭时才允许写）。CBL89 + MZW55 实测 9.0 |
+| `config.gr` | 14 | float | rw |  | ≥ 0.001 | 18.0 | 是 | 减速比：转子圈 / 输出圈（门极关闭时才允许写）。默认 18:1 |
 | `config.kt` | 15 | float | rw | N-m/A | ≥ 0.0001 | 1.0 | 是 | 转矩常数（标定得出；门极关闭时才允许写） |
 | `config.ppairs` | 16 | float | rw |  | 1.0 .. 64.0 | 14.0 | 是 | 极对数（标定得出；门极关闭时才允许写） |
 | `config.r_phase` | 17 | float | rw | Ohm | — | 0.0 | 是 | 单相电阻（标定得出） |
@@ -74,8 +74,8 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.vbus_ov_trip` | 163 | float | rw | V | 10.0 .. 100.0 | 67.0 | 是 | 母线过压硬故障阈值；超过即锁存 FAULT_OV 并关闭门极（原编译期常量 V_BUS_FAULT） |
 | `config.vbus_uv_trip` | 164 | float | rw | V | 0.0 .. 100.0 | 0.0 | 是 | 母线欠压故障阈值（0 = 关闭）；只在门极使能时判定，并带 ~10 ms 去抖 |
 | `config.i_dc_max` | 165 | float | rw | A | 0.0 .. 100.0 | 0.0 | 是 | 母线电流软限幅（0 = 关闭）。硬件没有直流分流器，按 P=1.5·V_PER_CMD·(v_d·i_d+v_q·i_q) 估算，只做软限流、不锁故障 |
-| `config.torque_lim` | 166 | float | rw | N-m | 0.0 .. 100.0 | 3.0 | 是 | 输出端转矩上限（0 = 关闭）；与 command.t_ff / telemetry.torque 同一量纲，内部换算 i_q_lim = torque_lim/(KT·GR) |
-| `config.mit_tau_max` | 243 | float | rw | N-m | 0.0 .. 80.0 | 18.0 | 是 | 输出端力矩满量程（N·m）：MIT(0x00/0x80) 12 位力矩位域的定标，也是 command.t_ff / TORQUE / CURRENT / legacy SET_TFF 的钳位上限。0 = 沿用 I_MAX*KT*GR。⚠ 线上量程，上位机必须用同一值编解码；实际可达力矩仍受 I_MAX*KT*GR 与温度降流限制 |
+| `config.torque_lim` | 166 | float | rw | N-m | 0.0 .. 100.0 | 100.0 | 是 | 输出端转矩上限（0 = 关闭）；与 command.t_ff / telemetry.torque 同一量纲，内部换算 i_q_lim = torque_lim/(KT·GR) |
+| `config.mit_tau_max` | 243 | float | rw | N-m | 0.0 .. 100.0 | 100.0 | 是 | 输出端力矩满量程（N·m）：MIT(0x00/0x80) 12 位力矩位域的定标，也是 command.t_ff / TORQUE / CURRENT / legacy SET_TFF 的钳位上限。0 = 沿用 I_MAX*KT*GR。⚠ 线上量程，上位机必须用同一值编解码；实际可达力矩仍受 I_MAX*KT*GR 与温度降流限制 |
 | `config.fet_temp_en` | 167 | bool | rw |  | — | 1 | 是 | MOS/FET 温度保护开关（默认开，关闭时温度只上报不参与控制） |
 | `config.fet_temp_lo` | 168 | float | rw | C | 0.0 .. 200.0 | 75.0 | 是 | MOS 温度降流起点：达到该温度开始线性压低电流上限 |
 | `config.fet_temp_hi` | 169 | float | rw | C | 0.0 .. 200.0 | 95.0 | 是 | MOS 温度上限：达到该温度电流上限降为 0，再超过 5 °C 锁存 FAULT_FET_OT |

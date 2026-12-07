@@ -136,7 +136,7 @@ void config_apply_defaults(void){
 	V_MIN = -65.0f;
 	KP_MAX = 500.0f;
 	KD_MAX = 5.0f;
-	GR = 9.0f;
+	GR = 18.0f;
 	KT = 1.0f;
 	PPAIRS = 14.0f;
 	R_PHASE = 0.0f;
@@ -172,7 +172,7 @@ void config_apply_defaults(void){
 	VBUS_OV_TRIP = 67.0f;
 	VBUS_UV_TRIP = 0.0f;
 	I_DC_MAX = 0.0f;
-	TORQUE_LIM = 3.0f;
+	TORQUE_LIM = 100.0f;
 	FET_TEMP_EN = 1;
 	FET_TEMP_LO = 75.0f;
 	FET_TEMP_HI = 95.0f;
@@ -207,7 +207,7 @@ void config_apply_defaults(void){
 	COG_DETREND = 3;
 	COG_METHOD = 1;
 	COG_SWEEP_MS = 12000;
-	MIT_TAU_MAX = 18.0f;
+	MIT_TAU_MAX = 100.0f;
 	DT_COMP = 0.008f;
 	DT_COMP_TOL = 0.5f;
 	FRIC_COULOMB = 0.0f;
@@ -254,7 +254,7 @@ void config_apply_limits(void){
 	if(KP_MAX < 0.0f){KP_MAX = 0.0f;}
 	if(!isfinite(KD_MAX)){KD_MAX = 5.0f;}
 	if(KD_MAX < 0.0f){KD_MAX = 0.0f;}
-	if(!isfinite(GR)){GR = 9.0f;}
+	if(!isfinite(GR)){GR = 18.0f;}
 	if(GR < 0.001f){GR = 0.001f;}
 	if(!isfinite(KT)){KT = 1.0f;}
 	if(KT < 0.0001f){KT = 0.0001f;}
@@ -333,7 +333,7 @@ void config_apply_limits(void){
 	if(!isfinite(I_DC_MAX)){I_DC_MAX = 0.0f;}
 	if(I_DC_MAX < 0.0f){I_DC_MAX = 0.0f;}
 	if(I_DC_MAX > 100.0f){I_DC_MAX = 100.0f;}
-	if(!isfinite(TORQUE_LIM)){TORQUE_LIM = 3.0f;}
+	if(!isfinite(TORQUE_LIM)){TORQUE_LIM = 100.0f;}
 	if(TORQUE_LIM < 0.0f){TORQUE_LIM = 0.0f;}
 	if(TORQUE_LIM > 100.0f){TORQUE_LIM = 100.0f;}
 	if(FET_TEMP_EN > 1){FET_TEMP_EN = 1;}
@@ -406,9 +406,9 @@ void config_apply_limits(void){
 	if(COG_METHOD > 1){COG_METHOD = 1;}
 	if(COG_SWEEP_MS < 500){COG_SWEEP_MS = 500;}
 	if(COG_SWEEP_MS > 20000){COG_SWEEP_MS = 20000;}
-	if(!isfinite(MIT_TAU_MAX)){MIT_TAU_MAX = 18.0f;}
+	if(!isfinite(MIT_TAU_MAX)){MIT_TAU_MAX = 100.0f;}
 	if(MIT_TAU_MAX < 0.0f){MIT_TAU_MAX = 0.0f;}
-	if(MIT_TAU_MAX > 80.0f){MIT_TAU_MAX = 80.0f;}
+	if(MIT_TAU_MAX > 100.0f){MIT_TAU_MAX = 100.0f;}
 	if(!isfinite(DT_COMP)){DT_COMP = 0.008f;}
 	if(DT_COMP < 0.0f){DT_COMP = 0.0f;}
 	if(DT_COMP > 0.012f){DT_COMP = 0.012f;}

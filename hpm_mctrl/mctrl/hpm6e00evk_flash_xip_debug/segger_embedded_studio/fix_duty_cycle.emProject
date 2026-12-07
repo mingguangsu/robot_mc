@@ -59,6 +59,7 @@
     <folder Name="drivers">
       <folder Name="src">
         <configuration Name="Common" build_intermediate_directory="Output/$(Configuration)/Obj/$(ProjectName)/drivers/src" />
+        <file file_name="../../hpm_sdk/drivers/src/hpm_gpio_drv.c" />
         <file file_name="../../hpm_sdk/drivers/src/hpm_adc16_drv.c">
           <configuration Name="Common" build_object_file_name="$(IntDir)/hpm_adc16_drv.c$(OBJ)" />
         </file>
@@ -92,6 +93,7 @@
         </folder>
     </folder>
     <folder Name="foc_driver">
+      <file file_name="../../foc_driver/drv_can.c" />
       <file file_name="../../foc_driver/drv_adc.c" />
       <file file_name="../../foc_driver/drv_pwm.c" />
       <file file_name="../../foc_driver/drv_spi.c" />

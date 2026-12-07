@@ -46,7 +46,7 @@
       "max": 148.0,
       "max_expr": "I_MAX_LIMIT",
       "unit": "A",
-      "brief": "相电流限幅（硬上限 12A，即 hw_config.h 的 I_MAX_LIMIT；出厂默认 = 该上限）。过流锁存阈值 = 1.5×该值（18 A），仍低于 ±27.5 A 的采样饱和点",
+      "brief": "相电流指令限幅，默认采用板级峰值上限 60 A。软件过流锁存阈值为设定值的 1.2 倍。",
       "persist": true,
       "default": "I_MAX_LIMIT"
     },
@@ -455,10 +455,10 @@
       "access": "rw",
       "ref": "GR",
       "min": 0.001,
-      "brief": "减速比：转子圈 / 输出圈（门极关闭时才允许写）。CBL89 + MZW55 实测 9.0",
+      "brief": "减速比：转子圈 / 输出圈（门极关闭时才允许写）。默认 18:1",
       "require": "!controller.gate_drive_enabled",
       "persist": true,
-      "default": 9.0
+      "default": 18.0
     },
     {
       "name": "config.kt",
@@ -735,7 +735,7 @@
       "unit": "N-m",
       "brief": "输出端转矩上限（0 = 关闭）；与 command.t_ff / telemetry.torque 同一量纲，内部换算 i_q_lim = torque_lim/(KT·GR)",
       "persist": true,
-      "default": 3.0
+      "default": 100.0
     },
     {
       "name": "config.mit_tau_max",
@@ -743,11 +743,11 @@
       "access": "rw",
       "ref": "MIT_TAU_MAX",
       "min": 0.0,
-      "max": 80.0,
+      "max": 100.0,
       "unit": "N-m",
       "brief": "输出端力矩满量程（N·m）：MIT(0x00/0x80) 12 位力矩位域的定标，也是 command.t_ff / TORQUE / CURRENT / legacy SET_TFF 的钳位上限。0 = 沿用 I_MAX*KT*GR。⚠ 线上量程，上位机必须用同一值编解码；实际可达力矩仍受 I_MAX*KT*GR 与温度降流限制",
       "persist": true,
-      "default": 18.0
+      "default": 100.0
     },
     {
       "name": "config.fet_temp_en",

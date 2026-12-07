@@ -17,44 +17,16 @@
  * removed - it was an ST-hal leftover and was never used) */
 
 /* Other hardware-related constants */
-/* Phase-current sense chain: low-side shunt -> on-chip PGA (differential) ->
- * 12-bit differential ADC.  I = (ADC count) * I_SCALE, with
- *     I_SCALE = (ADC_DIFF_SPAN / 2^12) / (R_SHUNT * PGA_GAIN)
- * ADC_DIFF_SPAN is the PGA output swing that the 4096 codes cover.  The PGA
- * output range is +-VREF/2 (3.3 V differential, code 2048 = 0 A), so one count
- * is ADC_DIFF_SPAN/4096 at the ADC and the measurable range is +-2048 counts:
- *     +-2048 * 0.0134277 A = +-27.5 A at gain 12 (was +-20.6 A at gain 16)
- * Do NOT additionally halve ADC_DIFF_SPAN - that makes the ADC saturate at
- * half the PGA range (it did, once: 0.0067139 A/count instead of 0.0134277).
- *
- * The three low-side shunts are 5 mOhm on this board, not 0.5 mOhm (the old
- * 0.050354 A/count coefficient assumed 0.5 mOhm and over-reported by 10x).
- *
- * PGA_GAIN is the ACTUAL differential gain.  It is derived from the PGA gain
- * field written in pga.c (PGA_CTRL_CH1GAIN_<n>_DIFF_<2n>); the actual gain is
- * n/2, and the field code is n's index in the gain table:
- *     code:      0    1    2    3    4     5     6     7
- *     <n>:       1    2    4    8   12    16    24    32
- *     actual:  0.5    1    2    4    6     8    12    16
- * code 7 (32_DIFF_64) is the old board -> I_SCALE = 0.01007080078125 A/count;
- * code 6 (24_DIFF_48) is this board      -> I_SCALE = 0.013427734375 A/count.
- * Changing the gain means editing pga.c AND PGA_GAIN_CODE here - pga.c has a
- * _Static_assert on PGA_GAIN_CODE so the two cannot drift apart.
- * Verify the absolute gain against a measured phase current before raising
- * the board current limit. */
-#define ADC_VREF			3.3f			// ADC reference (V)
-#define ADC_DIFF_SPAN		(ADC_VREF)		// differential span of the 4096 codes (PGA output +-VREF/2)
-#define ADC_FULL_SCALE		4096.0f			// 12-bit converter
-#define R_SHUNT				0.005f			// Low-side phase shunt (ohm)
-#define PGA_GAIN_CODE		1				// Gain field: 1 = PGA_CTRL_CH1GAIN_4_DIFF_8
-/* gain-table lookup: code -> <n> (see the table above) */
-#define PGA_GAIN_N(code)	((code) == 0 ? 1 : (code) == 1 ? 2 : (code) == 2 ? 4 : \
-							 (code) == 3 ? 8 : (code) == 4 ? 12 : (code) == 5 ? 16 : \
-							 (code) == 6 ? 24 : 32)
-#define PGA_GAIN			(PGA_GAIN_N(PGA_GAIN_CODE) / 2.0f)	// actual differential gain
-#define I_SCALE				((ADC_DIFF_SPAN / ADC_FULL_SCALE) / (R_SHUNT * PGA_GAIN))
-// V_SCALE = (3.3 * VBUS_S_DIVIDER) / (2^12) 其中 VBUS_S_DIVIDER = 93.61 / 3.01
-#define V_SCALE 			0.02505588468127f    // Bus volts per A/D Count
+/* HPM ADC16 samples are reduced to 12-bit counts by motor_adc_read().
+ * U and V current offsets are measured at startup and subtracted in foc.c. */
+#define ADC_VREF                 3.3f
+#define ADC_FULL_SCALE           4096.0f
+#define R_SHUNT                  0.001f    // Low-side phase shunt (ohm)
+#define CURRENT_SENSE_GAIN       20.0f     // Amplifier voltage gain (V/V)
+#define VBUS_R_TOP_KOHM          499.0f
+#define VBUS_R_BOTTOM_KOHM       21.0f
+#define I_SCALE                  ((ADC_VREF / ADC_FULL_SCALE) / (R_SHUNT * CURRENT_SENSE_GAIN))
+#define V_SCALE                  ((ADC_VREF / ADC_FULL_SCALE) * ((VBUS_R_TOP_KOHM + VBUS_R_BOTTOM_KOHM) / VBUS_R_BOTTOM_KOHM))
 /* 调制上限（PWM 占空比的上界）。SVPWM 的线性极限（相电压峰值 = v_bus/√3）对应
  * 的占空比跨度是 1.0，这里留 10% 给死区与低边采样窗口，所以取 0.9，而原来的 0.7 等于
  * 白扔 30% 的母线电压（v_max 只有 0.404*v_bus，取 0.9 后是 0.52*v_bus）。
@@ -103,14 +75,8 @@
 											// parameters (config.vbus_ov_trip, default 67 V; config.vbus_uv_trip,
 											// default 0 = off) - see check_faults()
 
-/* Conservative limit for the 5 mOhm board.  The PGA output range (+-VREF/2)
- * saturates 2048 counts from zero, i.e. at +-27.5 A with the gain above, and a
- * saturated reading can never exceed the OC threshold - so
- * I_OC_FAULT_FACTOR * I_MAX_LIMIT must stay below that (12 A -> 18 A trip =
- * ~1341 counts, ~65 % of the 2048-count span; the old 10 A -> 15 A was ~1117).
- * Raising this further requires checking both the analogue sense range and the
- * power-stage / shunt ratings. */
-#define I_MAX_LIMIT			80.0f			// Hard upper bound for I_MAX (A)
+/* Peak phase current command. At 60 A the 1.2x trip is 72 A (nominal ADC span +/-82.5 A). */
+#define I_MAX_LIMIT             60.0f			// Hard upper bound for I_MAX (A)
 #define I_OC_FAULT_FACTOR	1.2f			// Overcurrent latch threshold = factor * I_MAX
 
 /* Current controller

@@ -3,6 +3,18 @@
 面向使用板子/写上位机的人。参数清单见 [parameters.md](parameters.md)，
 协议内部细节见 [DEV.md](DEV.md)。
 
+## HPM 连接与 CAN 遥测
+
+当前 HPM 目标通过板载 MCAN0 与外接 CAN 适配器通信。控制台走板载 UART。后文的 N32 USB CDC、USB vendor、板载 CANable/SLCAN 和 OpenBootloader 示例适用于旧平台。HPM 上位机仍可使用外接 CANable 的 SLCAN 串口来访问板载 CAN。
+
+| 遥测方式 | 上位机如何使用 |
+|---|---|
+| CyberBeast 周期心跳 | 板子启动完成后主动发出，门极关闭时也可接收。出厂为 Classic CAN 1 Mbit/s、29 位扩展帧、节点 1、周期 100 ms。默认主站地址为 1 时，完整 ID 是 `0x19200404`。消息类型 `0x48` 嵌在 ID 内。 |
+| CyberBeast 参数查询 | 上位机发起请求，板子按参数名对应的 endpoint 读回数据。常用项有 `telemetry.v_bus`（母线电压）、`telemetry.position` / `telemetry.velocity`（输出轴角度和速度）、`telemetry.i_q`（q 轴电流）和 `telemetry.fault`（故障位图）。 |
+| Legacy/MIT | 使用经典标准帧，按命令或查询返回相应数据。无周期心跳。 |
+
+首次观察心跳时放开接收 ID 过滤。若台架只有一个设备和一个适配器，适配器应处于能给报文 ACK 的正常模式。收到稳定心跳后，再读一次 `telemetry.v_bus` 确认双向通信。心跳的目标地址可随学到的主站地址改变。将 `config.can_hb_ms` 设为 0 会关闭心跳。
+
 ## 1. 连接
 
 **出货版本默认只有 CAN 接口（没有 USB 座）**，所以日常使用就是 `rmc`（默认走 CAN）。
@@ -334,7 +346,9 @@ rmc get system.prefs_sequence   # 成功时 +1
 `call action.save` 返回 OK 只表示**已受理**，真正的擦写在主循环里做；用
 `save_status` 或 `prefs_sequence` 确认。
 
-保存过程中掉电：上电后仍是上一次的完整配置（双页 + 序号）。
+HPM 在外部 NOR 上交替使用两个配置槽，每槽 8 KiB。保存时，主循环在门极关闭后擦写备用槽，读回并校验 CRC 和配置序号，成功后才切换当前槽。上电时从通过校验的槽中选序号最新的一份。如果掉电打断写入且新槽记录不完整，上次有效配置仍可恢复。如果新槽已完整写入并通过启动校验，则使用新配置。
+
+`system.prefs_loaded` 表示是否已加载或保存过有效配置块。验证断电保存时，可先写一个区别于默认值的参数，再等 `system.save_status = 1`。断电重启后读回该参数和 `system.prefs_sequence`。用于限制、增益和标定的持久化参数按表保存，实时遥测和运动指令随运行刷新。
 
 ## 4. 动作与模式
 
@@ -446,7 +460,7 @@ rmc call action.idle_mode
 | `config.input_mode` | — | 2 | 输入整形：0 忽略、1 直通、**2 速度斜率（默认）**、3 位置跟踪滤波、5 梯形位置规划、6 转矩斜坡、9 MIT；4/7/8 不支持（按直通） |
 | `config.input_bw` | 1/s | 10 | 只对 `input_mode=3` 有效；4 kHz 位置环上实际可用上限约 45，超了固件会自动压低增益 |
 | `config.torque_ramp_rate` | N·m/s | 1.0 | 只对 `input_mode=6` 有效：前馈转矩的斜率；0 = 不限 |
-| `config.mit_tau_max` | N·m | 5.0 | **力矩满量程**（输出轴）：MIT(`0x00/0x80`) 12 位力矩位域的定标，也是 `command.t_ff` / `TORQUE` / `CURRENT` / 旧协议 `SET_TFF` 的钳位上限；0 = 沿用 `I_MAX*KT*GR`。⚠ 这是**线上量程**，上位机必须用同一个值编解码；实际能出的力矩仍受 `I_MAX*KT*GR` 限制（4 A 时约 1.2 N·m，出厂上限 12 A 时约 3.6 N·m），超出的部分只是让电流环饱和 |
+| `config.mit_tau_max` | N·m | 100.0 | 输出轴转矩指令的满量程。MIT 上位机须按与设备相同的量程编解码；实际转矩还受相电流、温度和转矩限幅约束。设为 0 时沿用 `I_MAX*KT*GR`。 |
 | `config.p_max` | rad | 0 | 位置软限位（±，写入同时改 `config.p_min`）；**同时是 MIT(`0x00/0x80`) 16 位位置位域的满量程**：非 0 时按它编解码，为 0（默认 = 不限位）时固定按 **±12.5 rad**。⚠ 也是**线上量程**，上位机必须按同一规则（≤0 → 12.5）编解码，否则位置命令与反馈整体差 12.5 倍且不置错误码（看起来像"关节不动/反馈满偏"） |
 | `config.enable_vel_limit` | — | true | 关掉后 CSV/CSP 不再受 `config.v_max` 约束（`command.v_des` 的物理范围变成 ±200 rad/s） |
 | `config.enable_torque_vel_lim` | — | false | 打开后在 MIT/力矩/电流模式也按 `v_max` 限速（`i_q ≤ (v_max−v)·vel_gain`） |
@@ -689,7 +703,7 @@ rmc set command.p_des 1.0
 | `config.vbus_ov_trip` | 67 V | 母线**过压**硬故障：超过即锁 `FAULT_OV`、关栅。任何状态都检查（门极关着也可能被外部推高） |
 | `config.vbus_uv_trip` | 0 = 关 | 母线**欠压**故障：只在门极使能时判定，约 10 ms 去抖。0 表示关闭；只有 USB 供电时不会误跳 |
 | `config.i_dc_max` | 0 = 关 | 母线电流**软限幅**。硬件没有直流分流器，固件按 `P = 1.5·V_PER_CMD·(v_d·i_d+v_q·i_q)` 估算母线电流并回压电流指令。**只限流不报错**，别当保护用 |
-| `config.torque_lim` | 0 = 关 | **输出端**转矩上限（N·m，与 `command.t_ff`/`telemetry.torque` 同量纲）。0 = 不限 |
+| `config.torque_lim` | 100 N·m | **输出端**转矩上限（N·m，与 `command.t_ff`/`telemetry.torque` 同量纲）。0 = 不限 |
 | `config.fet_temp_en` / `_lo` / `_hi` | 关 / 75 / 95 °C | MOS 温度保护：`lo` 开始线性降流、到 `hi` 电流上限降到 0、超过 `hi+5 °C` 锁 `FAULT_FET_OT` |
 | `config.mot_temp_en` / `_lo` / `_hi` | 关 / 75 / 95 °C | 电机温度保护，同上（`FAULT_MOT_OT`） |
 
@@ -993,6 +1007,8 @@ dev.call("action.save")
 恢复脚本会跳过当前固件里不存在的参数。换主板/整片擦除后必须重新标定。
 
 ## 7. OTA 升级
+
+> 本节是 N32 OpenBootloader 的操作说明。HPM 当前使用 SEGGER/J-Link 烧录，尚未接通 CAN OTA。
 
 固件分成两段：**`0x08000000` 起 32 KB 是 OpenBootloader**，应用程序在
 **`0x08008000`**（最多到 `0x0807BFFF`）。

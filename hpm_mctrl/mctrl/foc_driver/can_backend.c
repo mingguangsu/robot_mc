@@ -1,16 +1,19 @@
-#include "can_transport.h"
+#include "can.h"
+#include "drv_can.h"
+#include "user_config.h"
 
-/* Replace these weak operations when the board CAN driver is supplied. */
-__attribute__((weak)) uint32_t motor_can_init(uint8_t protocol, uint32_t baud)
-{ (void)protocol; (void)baud; return 0; }
-__attribute__((weak)) bool can_rx_fetch(can_frame_t *frame)
-{ (void)frame; return false; }
-__attribute__((weak)) bool can_send_frame_ex(uint32_t id, uint32_t type, bool remote,
-    bool fd, bool brs, const uint8_t *data, uint8_t len)
+uint32_t motor_can_init(uint8_t protocol, uint32_t requested_baud)
 {
-    (void)id; (void)type; (void)remote; (void)fd; (void)brs; (void)data; (void)len;
-    return false;
+    uint32_t nominal = requested_baud;
+    uint32_t data = 0;
+    if (requested_baud > CAN_FD_BAUD_THRESHOLD) {
+        nominal = CAN_FD_NOMINAL_BAUD;
+        if (protocol == CAN_PROT_CYBERBEAST) {
+            data = requested_baud;
+        }
+    }
+    if (!drv_can_init(nominal, data, CAN_TDC)) {
+        return 0;
+    }
+    return data ? data : nominal;
 }
-__attribute__((weak)) uint8_t motor_can_tec(void){return 0;}
-__attribute__((weak)) uint8_t motor_can_rec(void){return 0;}
-__attribute__((weak)) uint8_t motor_can_lec(void){return 0;}

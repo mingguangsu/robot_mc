@@ -8,6 +8,18 @@
 [Flash 布局与 OTA 契约](#flash-布局与-ota-契约) · [CAN：协议选择与 CYBERBEAST](#can协议选择与-cyberbeast) ·
 [测试](#测试) · [发布检查表](#发布检查表) · [接口变更规则](#接口变更规则)
 
+## 当前 HPM 工程
+
+当前目标为 HPM6E8Y，使用 SEGGER 工程和 HPM SDK。后文的 N32 寄存器、Keil 工程、N32 Flash 地址、USB 和实测数据保留为原平台参考，当前 HPM 入口见下表。
+
+| 模块 | 当前实现 |
+|---|---|
+| 构建 | 根目录 `make` 调用 `emBuild`，编译 [SEGGER 工程](../hpm_mctrl/mctrl/hpm6e00evk_flash_xip_debug/segger_embedded_studio/fix_duty_cycle.emProject)。 |
+| 控制 | PWM0 CMP16 同步触发 U/V 电流 ADC 和编码器 SPI DMA，CMP17 在两相 ADC 就绪时调用 `AdcFocIsr()`。控制周期 25 µs，位置与速度环在该中断中分频执行。 |
+| CAN | [can_backend.c](../hpm_mctrl/mctrl/foc_driver/can_backend.c) 将保存的协议、速率和 TDC 配置传给 [drv_can.c](../hpm_mctrl/mctrl/foc_driver/drv_can.c)。板级使用 MCAN0，PB00/TX、PB01/RX、PB02/收发器待机控制。控制中断每拍最多取两帧，交给 `can_proto_rx()`；发送走非阻塞 FIFO。 |
+| 上位机遥测 | CyberBeast 的 `cb_tick_1ms()` 负责周期心跳，查询类请求经 endpoint 读取控制器状态。Legacy/MIT 使用标准帧和按请求回复。Classic CAN 速率取当前配置，CyberBeast FD 仲裁段固定 1 Mbit/s。见[用户手册](USER.md#hpm-连接与-can-遥测)。 |
+| Flash 分区 | SEGGER XIP 应用代码区从 `0x80003000` 开始，配置 A/B 映射地址为 `0x803FC000` / `0x803FE000`。当前 HPM 工程无 CAN Bootloader，N32 OTA 地址和命令流程仅适用于旧板。 |
+
 ## 架构与不变式
 
 N32H473CE，Cortex-M4F，裸机。控制环 **40 kHz**（`DT = 25 µs`），由
@@ -2220,6 +2232,16 @@ Windows 默认 `PYTHON=py -3`，其它平台 `python3`；可 `make check PYTHON=
 
 `prefs_codec.c`（纯逻辑，可主机测试）+ `preference_writer.c`（flash）。
 
+### HPM 双槽实现
+
+[preference_writer.c](../Core/Src/preference_writer.c) 使用 XPI0 ROM NOR API。启动时检查 Flash 容量至少为 4 MiB，且物理擦除扇区大小能整除 8 KiB。配置槽 A/B 分别位于 XPI 偏移 `0x3FC000` / `0x3FE000`，两个槽各存一份完整配置。
+
+1. 启动时先写 RAM 默认值，再读取两槽并校验头部、长度和 CRC。选择有效且序号较新的一槽，按参数 ID 覆盖 RAM，最后应用参数范围。
+2. 保存时从 `prefs_entries[]` 序列化持久化参数，并沿用旧块中仍需保留的未知 ID 记录。下一序号写入备用槽。
+3. 擦写期间屏蔽中断。写后失效数据缓存，读回验证块的 CRC 和序号，成功后更新活动槽。若擦写失败，当前有效槽仍可在下次启动读取。
+
+双槽使用同一颗 NOR，作用是保留一次完整配置以应对擦写中断。烧录时需保留配置区，整片擦除会清除两个槽。当前 HPM 槽地址和擦写接口以本节为准，下面的通用记录格式适用于两套平台。
+
 ### 为什么不用裸数组
 
 旧格式是 `int[256] + float[64]` 整块 + `CONFIG_VERSION` 相等判断：数组下标就是
@@ -2242,7 +2264,7 @@ CRC 是 **CRC-32/MPEG-2**（`0x04C11DB7`，初值 `0xFFFFFFFF`，不反射、无
 id u16 | type u8 | flags u8 | len u16 | reserved u16 | value[len] | padding
 ```
 
-`id` 与 `endpoint_ids.json` 同一命名空间；`len` ≤ 512；值小端、4 字节对齐。
+`id` 与 `endpoint_ids.json` 同一命名空间。记录值按小端编码并按 4 字节对齐，`len` 受 `PREFS_MAX_VALUE`（4096 B）和整个块的 payload 容量限制。
 
 ### 保存
 
@@ -2290,6 +2312,8 @@ CRC/schema 拒绝、空表拒绝、`old_block == out` 别名拒绝、容量失�
 schema 1→2 单位迁移与降级块仍可读）。
 
 ## Flash 布局与 OTA 契约
+
+> 本节描述 N32H473CE 的 Flash 分区与 OpenBootloader。HPM 分区见[当前 HPM 工程](#当前-hpm-工程)。
 
 **这是"OTA 后配置/标定还在"的唯一硬前提。**
 
