@@ -260,7 +260,7 @@ void ps_update_pll(EncoderStruct * encoder, float dt){
 
 	ml_pll_step(&encoder->pll_pos, &encoder->pll_vel_counts,
 	            (float)encoder->count_wrapped, (float)ENC_CPR, kp, ki, dt);
-	encoder->pll_velocity = encoder->pll_vel_counts * (TWO_PI_F/((float)ENC_CPR));
+	encoder->pll_velocity = encoder->pll_vel_counts * (TWO_PI_F/((float)ENC_CPR)); // rad/s
 }
 
 void ps_reset_pll(EncoderStruct * encoder){
