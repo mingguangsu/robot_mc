@@ -4,6 +4,7 @@
 #define USER_CONFIG_H
 
 #include <stdint.h>
+#include "hw_config.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -122,11 +123,8 @@ extern "C" {
 #define CAN_ID                  __int_reg[1]                                    // CAN bus ID
 #define CAN_MASTER              __int_reg[2]                                    // CAN bus "master" ID
 #define CAN_TIMEOUT             __int_reg[3]                                    // CAN command timeout in **milliseconds** (0 = disabled)
-/* The control loop runs at 40 kHz (DT = 25 us in hw_config.h), so 1 ms = 40 ISR
- * ticks. controller.timeout counts ticks; compare against this, never against
- * CAN_TIMEOUT itself. Change both here and in prefs_codec.c's v1 migration if
- * DT ever changes. */
-#define CAN_TIMEOUT_CYCLES      (CAN_TIMEOUT * 40)
+/* CAN_TIMEOUT is stored in milliseconds. controller.timeout counts control cycles. */
+#define CAN_TIMEOUT_CYCLES      (CAN_TIMEOUT * (int)CONTROL_CYCLES_PER_MS)
 #define M_ZERO					__int_reg[4]
 #define E_ZERO					__int_reg[5]
 #define ENCODER_LUT             __int_reg[6]                                    // Encoder offset LUT - 128 elements long (6..133)

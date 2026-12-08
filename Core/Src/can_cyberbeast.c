@@ -1061,7 +1061,7 @@ static void cb_poll(void)
     while (cb_defer_pop(&q)) { cb_dispatch(&q); }
 
     uint32_t now = (uint32_t)controller.loop_count;
-    if ((uint32_t)(now - cb_poll_last_loop) < 40u) { return; }   /* 40 × 25 us = 1 ms */
+    if ((uint32_t)(now - cb_poll_last_loop) < CONTROL_CYCLES_PER_MS) { return; }
     cb_poll_last_loop = now;
 
     /* 采纳 ISR 的新请求。先读序号、再读参数、再读一次序号：两次一致且

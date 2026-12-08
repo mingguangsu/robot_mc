@@ -571,7 +571,7 @@ void motion_dither(ControllerStruct *controller)
 	float f = DITHER_FREQ;
 	if (f < 10.0f) { f = 10.0f; }
 	if (f > 5000.0f) { f = 5000.0f; }
-	controller->dither_phase += (uint32_t)(f * (4294967296.0f / 40000.0f));
+	controller->dither_phase += (uint32_t)(f * (4294967296.0f * DT));
 	float s, c;
 	sincos_lut((float)(controller->dither_phase >> 8) * (TWO_PI_F / 16777216.0f), &s, &c);
 	controller->i_q_des += amp * s;

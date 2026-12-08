@@ -30,14 +30,15 @@
 
 #include <stdint.h>
 #include "foc.h"
+#include "hw_config.h"
 
 #define SCOPE_N			1024		/* 阶跃/波形捕获点数（1024 × 4 通道 × 2 B = 8 KB）*/
 #define SCOPE_ACC_N		2048		/* 锁相累积窗，必须是 2 的幂（整数周期）*/
 #define SCOPE_PREROLL	512			/* 累积前的稳定拍数（12.8 ms）*/
 #define SCOPE_STEP_AT	64			/* 阶跃发生在第几拍（前面留基线）*/
 #define SCOPE_CH		4			/* buf 的通道数：cmd / fb / v / theta */
-#define SCOPE_TIMEOUT	(40000u*2u)	/* 硬超时（控制周期，2 s）*/
-#define SCOPE_FS		40000.0f	/* 电流环/采样频率（Hz）*/
+#define SCOPE_TIMEOUT	(PWM_FREQUENCY * 2U)	/* 硬超时（控制周期，2 s）*/
+#define SCOPE_FS		((float)PWM_FREQUENCY)	/* 电流环/采样频率（Hz）*/
 
 /* scope.wave */
 #define SCOPE_OFF		0
@@ -53,7 +54,7 @@
 									 * 中断只置 acc_done，避免主机读到还没算的 0）*/
 #define SCOPE_ST_ERR	4			/* 被中止（离开电机模式/超时/参数非法）*/
 /* PASSIVE 的额外超时预算（控制周期）：decim 上限 400 × 1024 点 ≈ 10.3 s */
-#define SCOPE_TIMEOUT_PASSIVE	(40000u*11u)
+#define SCOPE_TIMEOUT_PASSIVE	(400U * SCOPE_N + PWM_FREQUENCY)
 
 /* scope.err */
 #define SCOPE_ERR_NONE		0

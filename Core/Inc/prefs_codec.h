@@ -44,7 +44,7 @@ extern "C" {
  * preference_writer_load() 调 prefs_v1_cycles_to_ms() 做一次性换算。
  * 注意：换算只发生在 RAM 里；下次保存时写出的块已经是 schema 2。 */
 #define PREFS_SCHEMA_V1			1u
-#define PREFS_CONTROL_CYCLES_PER_MS	40	// 控制环 40 kHz（DT = 25 us），与 user_config.h 的 CAN_TIMEOUT_CYCLES 一致
+#define PREFS_CONTROL_CYCLES_PER_MS	40 // Schema 1 used a fixed 40 kHz time base.
 #define PREFS_HEADER_LEN		20u
 #define PREFS_REC_HDR_LEN		8u
 #define PREFS_MAX_PAYLOAD		4096u

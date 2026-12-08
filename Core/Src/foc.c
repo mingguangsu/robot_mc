@@ -946,11 +946,11 @@ void check_faults(ControllerStruct *controller){
 	}
 	/* 母线欠压：只在门极使能时判定。USB 单独供电（没有母线电压）时 v_bus 就是
 	 * 0，若在任何状态都检查，一上电就会锁存故障、把用户挡在菜单外。
-	 * 加速/制动时母线会瞬间跌落，所以用 ~10 ms 去抖（40 kHz ⇒ 400 拍） */
+	 * 加速/制动时母线会瞬间跌落，所以用 ~10 ms 去抖 */
 	if((VBUS_UV_TRIP > 0.0f) && controller->gate_drive_enabled){
 		if(controller->v_bus < VBUS_UV_TRIP){
 			if(controller->uv_cycles < 0xFFFFu){controller->uv_cycles++;}
-			if(controller->uv_cycles >= 400u){
+			if(controller->uv_cycles >= 10U * CONTROL_CYCLES_PER_MS){
 				if(!(controller->fault & FAULT_UV)){controller->fault_vbus = controller->v_bus;}
 				controller->fault |= FAULT_UV;
 			}

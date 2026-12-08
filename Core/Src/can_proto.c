@@ -15,7 +15,7 @@
 #include "structs.h"
 
 static const can_protocol_t *can_active_table = &can_proto_legacy;
-static uint32_t can_tick_25us;
+static uint32_t can_tick_cycles;
 
 void can_proto_init(void)
 {
@@ -25,7 +25,7 @@ void can_proto_init(void)
         can_active_table = &can_proto_legacy;
     }
 
-    can_tick_25us = 0;
+    can_tick_cycles = 0;
     if (can_active_table->init) { can_active_table->init(); }
 }
 
@@ -46,9 +46,9 @@ bool can_proto_is_broadcast(const can_frame_t *f)
 
 void can_proto_tick(void)
 {
-    /* 控制中断是精确的 25 us，40 次就是 1 ms */
-    if (++can_tick_25us >= 40u) {
-        can_tick_25us = 0;
+    /* Dispatch the protocol timer once per millisecond. */
+    if (++can_tick_cycles >= CONTROL_CYCLES_PER_MS) {
+        can_tick_cycles = 0;
         if (can_active_table->tick_1ms) { can_active_table->tick_1ms(); }
     }
 }

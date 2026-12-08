@@ -55,7 +55,9 @@
  * （params.json），算法在 Core/Inc/dtc_comp.h。硬件死区 = tim.c 的 DeadTime = 20 tick，
  * 中心对齐一个周期 2*AR = 6000 tick ⇒ 20/6000 = 0.00333，这就是出厂默认值；
  * 再往上加的部分是器件正向压降（见 docs/DEV.md "死区补偿"）。 */
-#define DT					.000025f		// Loop period
+#define PWM_FREQUENCY           20000U  // PWM and current-loop frequency (Hz)
+#define CONTROL_CYCLES_PER_MS   (PWM_FREQUENCY / 1000U)
+#define DT                      (1.0f / (float)PWM_FREQUENCY)
 /* 硬件版本（system.hw_version_*；CYBERBEAST 的 QUERY_DEVICE_INFO 也报这组值）。
  * CBL89 板。换板/改版必须同步这三行 —— 上位机靠它区分引脚与量程。 */
 #define HW_VERSION_MAJOR	4
@@ -86,8 +88,8 @@
  * 真正的穿越频率、且与电机无关。下面三个只是**未标定时的兜底**（出厂 R_PHASE=0），
  * 等价于"假设 L≈24 µH、R/L≈1800 rad/s"，保留是为了第一次上电/没跑标定时行为不变。 */
 #define K_SCALE 0.000157f            // 兜底：k = K_SCALE*I_BW（假设 L≈24 µH：2π·24µH/V_PER_CMD）
-#define KI_D 0.045f                // 兜底：PI 零点，rad/sample（假设 R/L≈1800 rad/s）
-#define KI_Q 0.045f                // 同上（q 轴）
+#define KI_D (1800.0f * DT)                // 兜底：PI 零点，rad/sample（假设 R/L≈1800 rad/s）
+#define KI_Q (1800.0f * DT)                // 同上（q 轴）
 /* 推导出的 P 增益上限（指令 V/A）。防止 l_d/l_q 被写成量级错误的值时增益大 100
  * 倍直接失稳：本机（45 µH @ 1 kHz）只需 0.23，10 mH 级电机才用得到 10 */
 #define I_LOOP_K_MAX		10.0f

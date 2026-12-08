@@ -23,7 +23,7 @@
 extern uint32_t _reboot_cookie;
 
 /* 重启前给上位机留的窗口（等 USB/CAN 应答发出去）。控制环 40 kHz ⇒ 20000 拍 = 0.5 s */
-#define REBOOT_DELAY_CYCLES     20000u
+#define REBOOT_DELAY_CYCLES     (PWM_FREQUENCY / 2U)
 
 /* 惯量标定每个 action 连跑几轮取中位。单次读数受齿隙/摩擦与突破电流档位影响，
  * 台架实测离散 ±50%，中位数才稳（见 docs/DEV.md"惯量标定"一节） */
@@ -31,7 +31,7 @@ extern uint32_t _reboot_cookie;
 
 /* 齿槽补偿标定的整体超时（控制周期，40 kHz ⇒ 24e6 拍 = 10 分钟）。
  * 正常一次 2*COG_N 个点是 2~4 分钟；超时只是兜底（门极是开的） */
-#define COGGING_TIMEOUT_CYCLES  24000000u
+#define COGGING_TIMEOUT_CYCLES  (PWM_FREQUENCY * 600U)
 
  static int save_preferences(void);
 

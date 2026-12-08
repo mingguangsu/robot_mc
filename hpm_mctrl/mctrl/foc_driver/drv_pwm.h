@@ -2,6 +2,7 @@
 #define __DRV_PWM_H__
 
 #include "board.h"
+#include "hw_config.h"
 #include "hpm_pwmv2_drv.h"
 
 #ifdef __cplusplus
@@ -14,7 +15,6 @@ extern "C" {
 
 #define motor0_clock_hz			    clock_get_frequency(BOARD_STEPPER0_MOTOR_CLOCK_SOURCE)
 
-#define PWM_FREQUENCY			    (40000U) // 25 us control period
 #define SYSTEM_FREQUENCY1		    (200)
 #define SystemCoreClock			    (SYSTEM_FREQUENCY1 * 1000000L)  //CPU时钟
 
