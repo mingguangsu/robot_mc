@@ -1,27 +1,103 @@
 """Standalone Windows bench GUI backed by the installed robotmc package."""
 
 import argparse
+import json
 import math
+import os
 import queue
 import threading
 import time
 import tkinter as tk
 from collections import deque
 from dataclasses import dataclass
-from tkinter import messagebox, ttk
+from datetime import datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from tkinter import filedialog, messagebox, ttk
+
+import xlsxwriter
 
 from rmc import EpError, TransportError, connect
 
 
 RAD_PER_RPM = 2 * math.pi / 60
+POSITION_GAIN = "config.pos_gain"
+FAULT_LIGHTS = (
+    (1 << 0, "母线过压"), (1 << 4, "母线欠压"),
+    (1 << 1, "相过流"), (1 << 3, "跟随误差"),
+    (1 << 5, "MOS 过温"), (1 << 6, "电机过温"),
+    (1 << 2, "CAN 急停"), (0, "其他故障"),
+)
+KNOWN_FAULT_MASK = sum(mask for mask, _ in FAULT_LIGHTS)
+RECORD_LIMIT = 100_000
+EXPORT_PATH_SETTING = Path(os.environ.get("APPDATA") or Path.home()) / "RobotMC" / "export_directory.txt"
+EXPORT_COLUMNS = (
+    ("控制模式", "command.mode", 1.0),
+    ("门极使能", "telemetry.gate_drive", 1.0),
+    ("输出轴位置 (°)", "telemetry.position", 180 / math.pi),
+    ("目标位置 (°)", "command.p_des", 180 / math.pi),
+    ("输出轴速度 (RPM)", "telemetry.velocity", 1 / RAD_PER_RPM),
+    ("内部速度给定 (RPM)", "telemetry.v_setpoint", 1 / RAD_PER_RPM),
+    ("Iq (A)", "telemetry.i_q", 1.0),
+    ("Id (A)", "telemetry.i_d", 1.0),
+    ("母线电压 (V)", "telemetry.v_bus", 1.0),
+    ("估算输出转矩 (N·m)", "telemetry.torque", 1.0),
+    ("前馈转矩 (N·m)", "command.t_ff", 1.0),
+    ("故障位", "telemetry.fault", 1.0),
+)
 FEEDBACK = (
     "telemetry.velocity", "telemetry.v_setpoint", "telemetry.i_q",
     "telemetry.i_d", "telemetry.v_bus", "telemetry.fault",
     "telemetry.gate_drive", "telemetry.position", "command.mode",
-    "system.save_status",
+    "command.p_des", "telemetry.torque", "command.t_ff", "system.save_status",
 )
 CAN_BACKENDS = ("slcan", "pcan", "socketcan", "gs_usb", "vector", "kvaser", "ixxat")
 MODES = ("速度环 CSV", "位置环 CSP", "阻抗 MIT")
+PLOT_MODES = {0: MODES[2], 1: MODES[0], 2: MODES[1]}
+MOTION_PLOTS = {
+    MODES[0]: ("输出轴速度（RPM）", "telemetry.velocity", "telemetry.v_setpoint",
+               1 / RAD_PER_RPM, "实测", "给定"),
+    MODES[1]: ("输出轴多圈位置（°）", "telemetry.position", "command.p_des",
+               180 / math.pi, "实测", "目标"),
+    MODES[2]: ("MIT 输出轴转矩（N·m）", "telemetry.torque", "command.t_ff",
+               1.0, "估算", "前馈"),
+}
+
+
+def write_telemetry_xlsx(path, rows):
+    with NamedTemporaryFile(dir=path.parent, suffix=".xlsx", delete=False) as temp:
+        temp_path = Path(temp.name)
+    try:
+        with xlsxwriter.Workbook(temp_path, {"constant_memory": True}) as workbook:
+            sheet = workbook.add_worksheet("遥测数据")
+            sheet.freeze_panes(1, 0)
+            header = workbook.add_format({"bold": True, "bg_color": "#23324A", "font_color": "#FFFFFF"})
+            seconds = workbook.add_format({"num_format": "0.000"})
+            start = rows[0][0]
+            headings = ("相对时间 (s)", *(name for name, _, _ in EXPORT_COLUMNS))
+            sheet.write_row(0, 0, headings, header)
+            sheet.autofilter(0, 0, len(rows), len(headings) - 1)
+            for index, title in enumerate(headings):
+                sheet.set_column(index, index, max(14, len(title) * 2 + 2))
+            for index, (timestamp, *values) in enumerate(rows, start=1):
+                sheet.write_number(index, 0, timestamp - start, seconds)
+                sheet.write_row(index, 1, values)
+        temp_path.replace(path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def load_parameter_briefs():
+    # PyInstaller places the parameter definitions beside the bundled entry point.
+    folder = Path(__file__).resolve().parent
+    source = folder / "params.json"
+    if not source.is_file():
+        source = folder.parent / "params.json"
+    try:
+        endpoints = json.loads(source.read_text(encoding="utf-8"))["endpoints"]
+    except (OSError, UnicodeError, ValueError, KeyError):
+        return {}
+    return {ep["name"]: ep["brief"] for ep in endpoints if ep.get("brief")}
 
 
 @dataclass
@@ -307,6 +383,8 @@ class LinkWorker(threading.Thread):
             if self.motion:
                 raise ValueError("请停机后再调整配置")
             path, data = value
+            if path == POSITION_GAIN and self.read("telemetry.gate_drive"):
+                raise ValueError("请停机并关闭门极后再调整位置环 P")
             self.emit("parameter", (path, self.write(path, data, verify=True)))
             self.emit("message", "参数已写入 RAM")
         elif action == "action":
@@ -365,8 +443,11 @@ class LinkWorker(threading.Thread):
             self.disconnect()
 
 
-BG, PANEL, INK, MUTED = "#edf2f5", "#ffffff", "#142a39", "#526c7c"
-NAV, CYAN, BLUE, RED = "#122c3d", "#008773", "#2264ad", "#a63137"
+BG, PANEL, INK, MUTED = "#0b111c", "#151f2e", "#edf3ff", "#a4b3ca"
+NAV, CYAN, BLUE, RED = "#101827", "#54e4c0", "#a1adff", "#ff8599"
+BORDER, SUBTLE = "#2b3a51", "#101827"
+ACTIVE, SELECTED, ACTION_INK = "#23324a", "#303e69", "#121a2a"
+UI_FONT = "Microsoft YaHei UI"
 
 
 class BenchApp:
@@ -377,14 +458,27 @@ class BenchApp:
         self.worker.start()
         self.closing = False
         self.entries = {}
+        self.parameter_briefs = load_parameter_briefs()
         self.history = deque(maxlen=420)
+        self.recent_samples = deque()
+        self.recorded_samples = []
+        self.recording = False
+        self.last_record_sample = 0.0
+        self.export_directory = None
+        try:
+            directory = EXPORT_PATH_SETTING.read_text(encoding="utf-8")
+            if directory:
+                self.export_directory = Path(directory)
+        except (OSError, UnicodeError):
+            pass
+        self.plot_mode = MODES[0]
         self.latest = {}
         self.last_plot = 0.0
         self.connected = False
         self.buttons = []
-        self.root.title("RobotMC 电机台架")
-        self.root.geometry("1080x770")
-        self.root.minsize(840, 660)
+        self.root.title("旗新动力 电机台架")
+        self.root.geometry("1180x790")
+        self.root.minsize(840, 700)
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.style()
@@ -394,44 +488,99 @@ class BenchApp:
     def style(self):
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure(".", font=("Microsoft YaHei UI", 10), foreground=INK)
-        style.configure("TButton", padding=(12, 7))
-        style.configure("Stop.TButton", background=RED, foreground="white")
-        style.map("Stop.TButton", background=[("active", "#85292e")])
-        style.configure("Run.TButton", background=CYAN, foreground="white")
-        style.map("Run.TButton", background=[("active", "#006f60")])
-        style.configure("Treeview", rowheight=27, foreground=INK, background=PANEL)
-        style.configure("TNotebook", background=BG, borderwidth=0)
-        style.configure("TNotebook.Tab", padding=(21, 8))
+        style.configure(".", font=(UI_FONT, 10), foreground=INK, background=PANEL,
+                        bordercolor=BORDER, lightcolor=PANEL, darkcolor=PANEL)
+        style.configure("TButton", padding=(13, 7), background=SUBTLE)
+        style.configure("Compact.TButton", padding=(8, 3))
+        style.map("TButton", background=[("disabled", BG), ("active", ACTIVE)],
+                  foreground=[("disabled", MUTED)])
+        for name, color, hover in (("Stop", RED, "#ffabba"), ("Run", BLUE, "#bec7ff")):
+            style.configure(f"{name}.TButton", background=color, foreground=ACTION_INK,
+                            bordercolor=color, lightcolor=color, darkcolor=color)
+            style.map(f"{name}.TButton",
+                      background=[("disabled", BG), ("pressed", hover), ("active", hover)],
+                      bordercolor=[("disabled", BORDER)],
+                      foreground=[("disabled", MUTED)])
+        style.configure("Compact.Run.TButton", padding=(8, 3))
+        style.configure("TEntry", padding=(7, 6), fieldbackground=SUBTLE)
+        style.configure("Compact.TEntry", padding=(6, 2), fieldbackground=SUBTLE)
+        style.configure("TCombobox", padding=(7, 6), arrowsize=13, arrowcolor=MUTED)
+        style.map("TCombobox", fieldbackground=[("readonly", SUBTLE)],
+                  selectforeground=[("readonly", INK)], selectbackground=[("readonly", SUBTLE)])
+        style.configure("TEntry", insertcolor=INK, selectbackground=SELECTED, selectforeground=INK)
+        style.configure("TCheckbutton", indicatorbackground=SUBTLE, indicatorforeground=INK)
+        style.map("TCheckbutton", background=[("active", PANEL)],
+                  indicatorbackground=[("selected", SELECTED), ("active", ACTIVE)])
+        style.configure("Vertical.TScrollbar", background=ACTIVE, troughcolor=SUBTLE,
+                        arrowcolor=MUTED)
+        style.map("Vertical.TScrollbar", background=[("active", SELECTED)])
+        self.root.option_add("*TCombobox*Listbox.background", PANEL)
+        self.root.option_add("*TCombobox*Listbox.foreground", INK)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", SELECTED)
+        self.root.option_add("*TCombobox*Listbox.selectForeground", INK)
+        style.configure("Muted.TLabel", foreground=MUTED)
+        style.configure("Treeview", rowheight=31, foreground=INK, background=PANEL,
+                        fieldbackground=PANEL)
+        style.configure("Treeview.Heading", background=SUBTLE, relief="flat",
+                        font=(UI_FONT, 10, "bold"),
+                        padding=(8, 7))
+        style.map("Treeview.Heading", background=[("active", ACTIVE)])
+        style.map("Treeview", background=[("selected", SELECTED)],
+                  foreground=[("selected", INK)])
+        style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 9))
+        style.configure("TNotebook.Tab", padding=(18, 8), background=BG, foreground=MUTED)
+        style.map("TNotebook.Tab", background=[("selected", SELECTED), ("active", ACTIVE)],
+                  foreground=[("selected", INK)])
+
+    @staticmethod
+    def card(parent, **kwargs):
+        return tk.Frame(parent, bg=PANEL, highlightthickness=1,
+                        highlightbackground=BORDER, **kwargs)
+
+    def set_state(self, text, tone="idle"):
+        self.state_text.set(text)
+        bg, fg = {"idle": (ACTIVE, "#d0dbed"), "ready": ("#173a38", CYAN),
+                  "fault": ("#462637", RED)}[tone]
+        self.state_label.configure(bg=bg, fg=fg)
 
     def build(self, port):
         head = tk.Frame(self.root, bg=NAV, padx=22, pady=16)
         head.pack(fill="x")
-        tk.Label(head, text="RobotMC 电机台架", bg=NAV, fg="white",
-                 font=("Microsoft YaHei UI", 18, "bold")).pack(side="left")
+        tk.Label(head, text="旗新动力", bg=NAV, fg=BLUE,
+                 font=(UI_FONT, 11, "bold")).pack(side="left", padx=(0, 15))
+        tk.Label(head, text="电机台架", bg=NAV, fg=INK,
+                 font=(UI_FONT, 20, "bold")).pack(side="left")
         self.state_text = tk.StringVar(value="未连接")
-        tk.Label(head, textvariable=self.state_text, bg=NAV, fg="#b3e9df",
-                 font=("Microsoft YaHei UI", 11)).pack(side="right")
+        self.state_label = tk.Label(head, textvariable=self.state_text, padx=11, pady=5,
+                                    font=(UI_FONT, 10, "bold"))
+        self.state_label.pack(side="right")
+        self.set_state("未连接")
 
-        links = tk.Frame(self.root, bg=BG, padx=18, pady=13)
-        links.pack(fill="x")
+        links = self.card(self.root, padx=12, pady=9)
+        links.pack(fill="x", padx=18, pady=12)
         self.transport = tk.StringVar(value="UART")
         self.channel = tk.StringVar(value=port)
         self.rate = tk.StringVar(value="115200")
         self.node = tk.StringVar(value="1")
-        selector = ttk.Combobox(links, textvariable=self.transport, values=("UART", *CAN_BACKENDS),
-                                state="readonly", width=11)
-        selector.pack(side="left", padx=(0, 10))
+        backend = tk.Frame(links, bg=PANEL)
+        backend.pack(side="left", padx=(0, 12))
+        ttk.Label(backend, text="通信接口", style="Muted.TLabel").pack(anchor="w")
+        selector = ttk.Combobox(backend, textvariable=self.transport, values=("UART", *CAN_BACKENDS),
+                                state="readonly", width=12)
+        selector.pack(pady=(3, 0))
         selector.bind("<<ComboboxSelected>>", self.transport_changed)
         for label, var, width in (("端口 / 通道", self.channel, 15),
                                   ("波特率", self.rate, 10), ("CAN 节点", self.node, 4)):
-            ttk.Label(links, text=label).pack(side="left", padx=(0, 4))
-            ttk.Entry(links, textvariable=var, width=width).pack(side="left", padx=(0, 10))
-        self.connect_button = ttk.Button(links, text="连接", command=self.toggle_connection)
-        self.connect_button.pack(side="left")
+            field = tk.Frame(links, bg=PANEL)
+            field.pack(side="left", padx=(0, 12))
+            ttk.Label(field, text=label, style="Muted.TLabel").pack(anchor="w")
+            ttk.Entry(field, textvariable=var, width=width).pack(pady=(3, 0))
+        self.connect_button = ttk.Button(links, text="连接", command=self.toggle_connection,
+                                         style="Run.TButton")
+        self.connect_button.pack(side="left", anchor="s")
         self.stop_button = ttk.Button(links, text="停机", style="Stop.TButton",
                                       command=self.worker.stop_motion)
-        self.stop_button.pack(side="right")
+        self.stop_button.pack(side="right", anchor="s")
         self.buttons.append(self.stop_button)
 
         tabs = ttk.Notebook(self.root)
@@ -456,12 +605,34 @@ class BenchApp:
         return button
 
     def build_control(self, parent):
-        sidebar = tk.Frame(parent, bg=PANEL, padx=14, pady=14, width=250)
-        sidebar.pack(side="left", fill="y", padx=(0, 10))
+        tiles = tk.Frame(parent, bg=BG)
+        tiles.pack(fill="x", pady=(0, 12))
+        self.metrics = {}
+        for col, (key, label, color) in enumerate((
+            ("speed", "输出轴转速 / RPM", CYAN), ("iq", "Iq 电流 / A", CYAN),
+            ("id", "Id 电流 / A", BLUE), ("bus", "母线电压 / V", INK),
+            ("fault", "故障位", INK),
+        )):
+            tiles.columnconfigure(col, weight=1, uniform="metrics")
+            cell = self.card(tiles, padx=13, pady=9)
+            cell.grid(row=0, column=col, sticky="nsew", padx=(0, 8 if col < 4 else 0))
+            ttk.Label(cell, text=label, style="Muted.TLabel").pack(anchor="w")
+            variable = tk.StringVar(value="—")
+            readout = tk.Label(cell, textvariable=variable, bg=PANEL, fg=color,
+                               font=("Consolas", 21, "bold"))
+            readout.pack(anchor="w", pady=(3, 0))
+            if key == "fault":
+                self.fault_readout = readout
+            self.metrics[key] = variable
+
+        sidebar = self.card(parent, padx=12, pady=9)
+        sidebar.pack(side="left", fill="y", padx=(0, 12))
+        tk.Label(sidebar, text="运动控制", bg=PANEL, fg=INK,
+                 font=(UI_FONT, 12, "bold")).pack(anchor="w", pady=(0, 4))
         self.mode = tk.StringVar(value=MODES[0])
         mode_box = ttk.Combobox(sidebar, textvariable=self.mode, values=MODES,
                                 state="readonly", width=17)
-        mode_box.pack(fill="x", pady=(0, 8))
+        mode_box.pack(fill="x", pady=(0, 3))
         mode_box.bind("<<ComboboxSelected>>", self.show_mode)
         self.mode_fields = tk.Frame(sidebar, bg=PANEL)
         self.mode_fields.pack(fill="x")
@@ -470,29 +641,139 @@ class BenchApp:
             ("kp", "2.0"), ("kd", "0.10"), ("torque", "0"),
         )}
         self.capture_position = tk.BooleanVar(value=True)
-        self.show_mode()
         actions = tk.Frame(sidebar, bg=PANEL)
-        actions.pack(fill="x", pady=(8, 2))
-        self.add_button(actions, "使能", lambda: self.worker.post("enable"))
-        self.add_button(actions, "下发给定", self.send_target, style="Run.TButton")
+        actions.pack(fill="x", pady=(3, 2))
+        self.add_button(actions, "使能", lambda: self.worker.post("enable"), style="Compact.TButton")
+        self.add_button(actions, "下发给定", self.send_target, style="Compact.Run.TButton")
 
-        panel = tk.Frame(parent, bg=PANEL, padx=12, pady=12)
+        self.position_tuning = tk.Frame(sidebar, bg=PANEL)
+        self.position_gain_readout = tk.StringVar(value="位置环 P · 当前 —")
+        ttk.Label(self.position_tuning, textvariable=self.position_gain_readout,
+                  style="Muted.TLabel").pack(anchor="w")
+        self.position_gain_input = tk.StringVar()
+        tuning_actions = tk.Frame(self.position_tuning, bg=PANEL)
+        tuning_actions.pack(fill="x", pady=(3, 0))
+        ttk.Entry(tuning_actions, textvariable=self.position_gain_input, width=6,
+                  style="Compact.TEntry").pack(side="left")
+        self.read_position_gain = self.add_button(
+            tuning_actions, "读取", lambda: self.worker.post("read", POSITION_GAIN), style="Compact.TButton")
+        self.write_position_gain = self.add_button(
+            tuning_actions, "写入 RAM", self.apply_position_gain, style="Compact.TButton")
+
+        self.fault_panel = tk.Frame(sidebar, bg=PANEL)
+        self.fault_panel.pack(fill="x", pady=(4, 0))
+        ttk.Separator(self.fault_panel).pack(fill="x")
+        fault_title = tk.Frame(self.fault_panel, bg=PANEL)
+        fault_title.pack(fill="x", pady=(3, 1))
+        tk.Label(fault_title, text="故障指示", bg=PANEL, fg=INK,
+                 font=(UI_FONT, 10, "bold")).pack(side="left")
+        self.fault_panel_status = tk.StringVar()
+        ttk.Label(fault_title, textvariable=self.fault_panel_status,
+                  style="Muted.TLabel").pack(side="right")
+        lights = tk.Frame(self.fault_panel, bg=PANEL)
+        lights.pack(fill="x")
+        self.fault_lights = {}
+        for index, (mask, title) in enumerate(FAULT_LIGHTS):
+            column = index % 3
+            lights.columnconfigure(column, weight=1, uniform="fault")
+            cell = tk.Frame(lights, bg=PANEL)
+            cell.grid(row=index // 3, column=column, sticky="w")
+            lamp = tk.Canvas(cell, width=14, height=14, bg=PANEL, highlightthickness=0)
+            lamp.pack(side="left", padx=(0, 4))
+            dot = lamp.create_oval(3, 3, 11, 11, width=1)
+            label = tk.Label(cell, text=title, bg=PANEL, font=(UI_FONT, 9), padx=0, pady=0)
+            label.pack(side="left")
+            self.fault_lights[mask] = (lamp, dot, label)
+        self.update_fault_lights(None)
+
+        panel = self.card(parent, padx=10, pady=8)
         panel.pack(side="left", fill="both", expand=True)
-        tiles = tk.Frame(panel, bg=PANEL)
-        tiles.pack(fill="x", pady=(0, 9))
-        self.metrics = {}
-        for key, label in (("speed", "输出轴转速"), ("iq", "Iq 电流"), ("id", "Id 电流"),
-                           ("bus", "母线电压"), ("fault", "故障位")):
-            cell = tk.Frame(tiles, bg=BG, padx=10, pady=8)
-            cell.pack(side="left", fill="x", expand=True, padx=3)
-            tk.Label(cell, text=label, bg=BG, fg=MUTED).pack(anchor="w")
-            variable = tk.StringVar(value="—")
-            tk.Label(cell, textvariable=variable, bg=BG, fg=INK,
-                     font=("Segoe UI", 15, "bold")).pack(anchor="w")
-            self.metrics[key] = variable
+        capture = tk.Frame(panel, bg=PANEL)
+        capture.pack(fill="x", pady=(0, 4))
+        self.record_button = self.add_button(capture, "开始记录", self.toggle_recording)
+        self.export_button = ttk.Button(capture, text="导出 Excel", command=self.export_telemetry)
+        self.export_button.pack(side="left", padx=4)
+        ttk.Button(capture, text="导出路径", command=self.choose_export_directory).pack(side="left", padx=4)
         self.chart = tk.Canvas(panel, bg=PANEL, highlightthickness=0)
         self.chart.pack(fill="both", expand=True)
         self.chart.bind("<Configure>", lambda _: self.draw_chart())
+        self.show_mode()
+
+    def toggle_recording(self):
+        self.recording = self.connected and not self.recording
+        self.record_button.configure(text="结束记录" if self.recording else "开始记录")
+        if self.recording:
+            self.recorded_samples.clear()
+            self.status.set("正在记录遥测数据")
+        else:
+            self.status.set(f"记录已结束，共 {len(self.recorded_samples)} 条")
+
+    def record_sample(self, now, data):
+        if now - self.last_record_sample < 0.045:
+            return
+        values = []
+        for _, path, multiplier in EXPORT_COLUMNS:
+            value = data.get(path)
+            values.append(value * multiplier if value is not None and math.isfinite(value) else None)
+        row = (now, *values)
+        self.last_record_sample = now
+        self.recent_samples.append(row)
+        while now - self.recent_samples[0][0] > 8:
+            self.recent_samples.popleft()
+        if self.recording:
+            self.recorded_samples.append(row)
+            if len(self.recorded_samples) >= RECORD_LIMIT:
+                self.toggle_recording()
+                self.status.set(f"已达到 {RECORD_LIMIT} 条记录，请导出 Excel")
+
+    def choose_export_directory(self):
+        current = self.export_directory
+        destination = filedialog.askdirectory(
+            parent=self.root, title="设置 Excel 导出路径", mustexist=True,
+            initialdir=str(current) if current and current.is_dir() else str(Path.home()),
+        )
+        if not destination:
+            return
+        self.export_directory = Path(destination)
+        try:
+            EXPORT_PATH_SETTING.parent.mkdir(parents=True, exist_ok=True)
+            EXPORT_PATH_SETTING.write_text(destination, encoding="utf-8")
+        except OSError as exc:
+            self.status.set(f"导出路径本次有效，保存设置失败：{exc}")
+        else:
+            self.status.set(f"Excel 导出路径：{destination}")
+
+    def export_telemetry(self):
+        rows = tuple(self.recorded_samples or self.recent_samples)
+        if not rows:
+            self.status.set("暂无可导出的遥测数据")
+            return
+        stamp = datetime.now().strftime("RobotMC_%Y%m%d_%H%M%S_%f.xlsx")
+        if self.export_directory is not None:
+            if not self.export_directory.is_dir():
+                self.status.set("原导出目录不可用，请重新设置导出路径")
+                return
+            path = self.export_directory / stamp
+        else:
+            destination = filedialog.asksaveasfilename(
+                parent=self.root, title="导出遥测数据", defaultextension=".xlsx",
+                filetypes=(("Excel 工作簿", "*.xlsx"),), initialfile=stamp,
+            )
+            if not destination:
+                return
+            path = Path(destination)
+        self.export_button.configure(state="disabled")
+        self.status.set(f"正在导出 {len(rows)} 条遥测数据")
+
+        def save():
+            try:
+                write_telemetry_xlsx(path, rows)
+            except Exception as exc:
+                self.events.put(("export", f"Excel 导出失败：{exc}"))
+            else:
+                self.events.put(("export", f"已导出 {len(rows)} 条遥测数据到 {path}"))
+
+        threading.Thread(target=save).start()
 
     def show_mode(self, _=None):
         for widget in self.mode_fields.winfo_children():
@@ -503,47 +784,110 @@ class BenchApp:
         ]
         if mode == MODES[2]:
             fields += [("kp", "Kp  N·m/rad"), ("kd", "Kd  N·m/(rad/s)"), ("torque", "前馈 N·m")]
-        for row, (key, label) in enumerate(fields):
-            tk.Label(self.mode_fields, text=label, bg=PANEL, fg=MUTED, anchor="w").grid(
-                row=row, column=0, sticky="w", pady=5)
-            ttk.Entry(self.mode_fields, textvariable=self.fields[key], width=9).grid(
-                row=row, column=1, padx=(6, 0), pady=5)
+        for index, (key, label) in enumerate(fields):
+            row, col = (2 * (index // 2), index % 2) if mode == MODES[2] else (index, 0)
+            caption = tk.Label(self.mode_fields, text=label, bg=PANEL, fg=MUTED, anchor="w")
+            entry = ttk.Entry(self.mode_fields, textvariable=self.fields[key], width=9,
+                              style="Compact.TEntry")
+            caption.grid(row=row, column=col, sticky="w", padx=(0, 6))
+            if mode == MODES[2]:
+                entry.grid(row=row + 1, column=col, sticky="w", pady=(0, 2))
+            else:
+                entry.grid(row=row, column=1, sticky="w", pady=1)
         if mode != MODES[0]:
             ttk.Checkbutton(self.mode_fields, text="以当前位置为目标",
-                            variable=self.capture_position).grid(columnspan=2, sticky="w", pady=8)
+                            variable=self.capture_position).grid(columnspan=2, sticky="w", pady=2)
+        if mode == MODES[1]:
+            self.position_tuning.pack(fill="x", pady=(3, 0), before=self.fault_panel)
+        else:
+            self.position_tuning.pack_forget()
+        self.update_plot_mode(self.latest)
+
+    def update_fault_lights(self, fault):
+        if fault is None:
+            self.fault_panel_status.set("等待读取" if self.connected else "未连接")
+        else:
+            self.fault_panel_status.set("已锁存" if fault else "无故障")
+        for mask, (lamp, dot, label) in self.fault_lights.items():
+            lit = fault is not None and bool(fault & (mask or ~KNOWN_FAULT_MASK))
+            lamp.itemconfigure(dot, fill=RED if lit else SUBTLE, outline=RED if lit else "#64748e")
+            label.configure(fg=RED if lit else MUTED)
+
+    def apply_position_gain(self):
+        ep = self.entries.get(POSITION_GAIN)
+        if not ep or "w" not in ep.get("access", ""):
+            return
+        try:
+            gain = self.number(self.position_gain_input.get())
+            lower, upper = ep.get("min", 0), ep.get("max", 1000)
+            if not lower <= gain <= upper:
+                raise ValueError(f"位置环 P 的范围为 {lower:g}～{upper:g}")
+            self.worker.post("write", (POSITION_GAIN, gain))
+        except ValueError as exc:
+            self.status.set(str(exc))
+
+    def update_plot_mode(self, data):
+        actual = PLOT_MODES.get(data.get("command.mode")) if data.get("telemetry.gate_drive") else None
+        mode = actual or self.mode.get()
+        if mode != self.plot_mode:
+            self.plot_mode = mode
+            self.history.clear()
+            self.last_plot = 0.0
+            self.draw_chart()
 
     def build_parameters(self, parent):
-        actions = tk.Frame(parent, bg=BG, pady=8)
-        actions.pack(fill="x")
+        actions = self.card(parent, padx=7, pady=7)
+        actions.pack(fill="x", pady=(0, 10))
         for label, path in (("开始标定", "action.calibrate"), ("清故障", "action.clear_fault"),
                             ("保存到 Flash", "action.save")):
             self.add_button(actions, label, lambda p=path: self.worker.post("action", p))
         self.zero_button = self.add_button(actions, "设当前位置为机械零点", self.set_zero)
         self.position_text = tk.StringVar(value="当前位置 —")
-        ttk.Label(actions, textvariable=self.position_text).pack(side="left", padx=8)
-        table = tk.Frame(parent, bg=BG)
+        ttk.Label(actions, textvariable=self.position_text, style="Muted.TLabel").pack(side="right", padx=8)
+        table = self.card(parent)
         table.pack(fill="both", expand=True)
-        self.tree = ttk.Treeview(table, columns=("parameter", "value", "unit", "range", "access"),
+        self.tree = ttk.Treeview(table, columns=("parameter", "value", "description", "unit", "range", "access"),
                                  show="headings", selectmode="browse")
-        for key, label, width in (("parameter", "配置参数", 285), ("value", "当前值", 104),
-                                  ("unit", "单位", 88), ("range", "范围", 148),
-                                  ("access", "权限", 85)):
+        for key, label, width in (("parameter", "配置参数", 205), ("value", "当前值", 90),
+                                  ("description", "参数说明", 285), ("unit", "单位", 56),
+                                  ("range", "范围", 102), ("access", "权限", 47)):
             self.tree.heading(key, text=label)
-            self.tree.column(key, width=width, anchor="w")
+            self.tree.column(key, width=width, anchor="w", stretch=key in ("parameter", "description"))
+        details = tk.Frame(table, bg=PANEL)
+        details.pack(side="bottom", fill="x")
+        self.parameter_description = tk.StringVar()
+        description = ttk.Label(details, textvariable=self.parameter_description, style="Muted.TLabel",
+                                padding=(8, 5))
+        description.pack(fill="x")
+        details.bind("<Configure>", lambda event: description.configure(wraplength=max(1, event.width - 16)))
         scroll = ttk.Scrollbar(table, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
+        self.tree.tag_configure("alternate", background=SUBTLE)
+        self.tree.bind("<<TreeviewSelect>>", self.show_parameter_description)
         self.tree.bind("<Double-1>", lambda _: self.parameter_action("read"))
-        editor = tk.Frame(parent, bg=BG, pady=9)
-        editor.pack(fill="x")
+        editor = self.card(parent, padx=7, pady=7)
+        editor.pack(side="bottom", fill="x", pady=(10, 0), before=table)
         self.param_value = tk.StringVar()
         ttk.Entry(editor, textvariable=self.param_value, width=19).pack(side="left", padx=4)
         self.add_button(editor, "读取选中参数", lambda: self.parameter_action("read"))
         self.add_button(editor, "写入 RAM", lambda: self.parameter_action("write"))
-        self.read_all_button = self.add_button(editor, "一键读取全部参数", self.read_all_parameters)
+        self.read_all_button = self.add_button(editor, "一键读取全部参数",
+                                               self.read_all_parameters, style="Run.TButton")
         self.bulk_status = tk.StringVar()
-        ttk.Label(editor, textvariable=self.bulk_status).pack(side="left", padx=8)
+        ttk.Label(editor, textvariable=self.bulk_status, style="Muted.TLabel").pack(side="right", padx=8)
+
+    def parameter_brief(self, ep):
+        brief = ep.get("brief") or self.parameter_briefs.get(ep["name"], "")
+        summary = " ".join(brief.replace("**", "").split()).split("。", 1)[0]
+        if len(summary) > 65:
+            summary = summary[:64].rstrip() + "…"
+        return summary
+
+    def show_parameter_description(self, _=None):
+        selection = self.tree.selection()
+        self.parameter_description.set(self.tree.set(selection[0], "description") if selection else "")
 
     def set_zero(self):
         if self.latest.get("telemetry.gate_drive"):
@@ -657,13 +1001,24 @@ class BenchApp:
         if self.tree.get_children():
             self.tree.delete(*self.tree.get_children())
         self.entries.clear()
+        self.parameter_description.set("")
         self.history.clear()
+        if self.recording:
+            self.toggle_recording()
+        self.recent_samples.clear()
+        self.last_record_sample = 0.0
         self.latest.clear()
+        self.update_plot_mode(self.latest)
         self.position_text.set("当前位置 —")
+        self.position_gain_readout.set("位置环 P · 当前 —")
+        self.position_gain_input.set("")
         self.bulk_status.set("")
         for metric in self.metrics.values():
             metric.set("—")
-        self.state_text.set("已连接" if self.connected else "未连接")
+        self.fault_readout.configure(fg=INK)
+        self.update_fault_lights(None)
+        self.set_state("已连接" if self.connected else "未连接",
+                       "ready" if self.connected else "idle")
         for ep in eps or ():
             name = ep["name"]
             if not name.startswith("config.") or ep.get("type") not in (
@@ -672,12 +1027,17 @@ class BenchApp:
                 continue
             self.entries[name] = ep
             interval = f"{ep.get('min', '—')} ～ {ep.get('max', '—')}"
-            self.tree.insert("", "end", iid=name, values=(name, "", ep.get("unit", ""), interval,
-                                                        ep.get("access", "")))
+            tags = ("alternate",) if len(self.entries) % 2 == 0 else ()
+            self.tree.insert("", "end", iid=name, tags=tags,
+                             values=(name, "", self.parameter_brief(ep), ep.get("unit", ""),
+                                     interval, ep.get("access", "")))
         if not any(ep["name"] == "action.zero" for ep in eps or ()):
             self.zero_button.configure(state="disabled")
         if not any("r" in ep.get("access", "") for ep in self.entries.values()):
             self.read_all_button.configure(state="disabled")
+        gain_access = self.entries.get(POSITION_GAIN, {}).get("access", "")
+        self.read_position_gain.configure(state="normal" if "r" in gain_access else "disabled")
+        self.write_position_gain.configure(state="normal" if "w" in gain_access else "disabled")
         self.draw_chart()
 
     def apply_sample(self, data):
@@ -686,23 +1046,30 @@ class BenchApp:
         if position is not None:
             self.position_text.set(f"当前位置 {math.degrees(position):+.2f}°")
         speed = data.get("telemetry.velocity")
-        target = data.get("telemetry.v_setpoint")
         iq = data.get("telemetry.i_q")
         id_current = data.get("telemetry.i_d")
-        for key, value, fmt in (("speed", None if speed is None else speed / RAD_PER_RPM, "{:+.1f} RPM"),
-                                ("iq", iq, "{:+.2f} A"), ("id", id_current, "{:+.2f} A"),
-                                ("bus", data.get("telemetry.v_bus"), "{:.1f} V"),
+        for key, value, fmt in (("speed", None if speed is None else speed / RAD_PER_RPM, "{:+.1f}"),
+                                ("iq", iq, "{:+.2f}"), ("id", id_current, "{:+.2f}"),
+                                ("bus", data.get("telemetry.v_bus"), "{:.1f}"),
                                 ("fault", data.get("telemetry.fault"), "0x{:X}")):
             if value is not None:
                 self.metrics[key].set(fmt.format(value))
         gate = data.get("telemetry.gate_drive")
         fault = data.get("telemetry.fault", 0)
-        self.state_text.set("故障" if fault else "已使能" if gate else "已连接 · 门极关闭")
+        self.update_fault_lights(data.get("telemetry.fault"))
+        self.fault_readout.configure(fg=RED if fault else INK)
+        self.set_state("故障" if fault else "已使能" if gate else "已连接 · 门极关闭",
+                       "fault" if fault else "ready" if gate else "idle")
+        self.update_plot_mode(data)
+        _, actual_path, target_path, factor, _, _ = MOTION_PLOTS[self.plot_mode]
+        points = (data.get(actual_path), data.get(target_path), iq, id_current)
+        values = tuple(value * multiplier if value is not None and math.isfinite(value) else None
+                       for value, multiplier in zip(points, (factor, factor, 1.0, 1.0)))
         now = time.monotonic()
-        if (all(value is not None and math.isfinite(value) for value in (speed, target, iq, id_current))
-                and now - self.last_plot >= 0.045):
+        self.record_sample(now, data)
+        if any(value is not None for value in values) and now - self.last_plot >= 0.045:
             self.last_plot = now
-            self.history.append((now, speed / RAD_PER_RPM, target / RAD_PER_RPM, iq, id_current))
+            self.history.append((now, *values))
             self.draw_chart()
 
     def draw_chart(self):
@@ -713,34 +1080,58 @@ class BenchApp:
             return
         now = self.history[-1][0] if self.history else 0.0
         rows = [row for row in self.history if now - row[0] <= 8.0]
+        title, _, _, _, actual_label, target_label = MOTION_PLOTS[self.plot_mode]
         for section, title, columns in (
-            (0, "输出轴速度  RPM    实测 / 给定", ((1, CYAN), (2, BLUE))),
-            (1, "dq 电流  A    Iq / Id", ((3, CYAN), (4, BLUE))),
+            (0, title, ((1, CYAN, actual_label), (2, BLUE, target_label))),
+            (1, "双轴电流（A）", ((3, CYAN, "Iq"), (4, BLUE, "Id"))),
         ):
-            x0, x1 = 50, width - 16
+            x0, x1 = 72, width - 17
             box_height = height / 2
-            y0, y1 = section * box_height + 31, (section + 1) * box_height - 13
+            y0, y1 = section * box_height + 36, (section + 1) * box_height - 24
             if y1 <= y0:
                 continue
-            c.create_text(8, y0 - 16, anchor="w", text=title, fill=INK,
-                          font=("Microsoft YaHei UI", 10, "bold"))
-            peak = max((abs(row[i]) for row in rows for i, _ in columns), default=0.0)
-            scale = max(1.0, peak * 1.10)
+            c.create_text(10, y0 - 19, anchor="w", text=title, fill=INK,
+                          font=(UI_FONT, 10, "bold"))
+            if width >= 310:
+                for offset, (_, color, label) in enumerate(columns):
+                    x = x1 - 115 + 60 * offset
+                    c.create_line(x, y0 - 19, x + 15, y0 - 19, fill=color, width=2,
+                                  dash=(4, 3) if offset else ())
+                    c.create_text(x + 19, y0 - 19, anchor="w", text=label, fill=MUTED,
+                                  font=(UI_FONT, 9))
+            values = [row[i] for row in rows for i, _, _ in columns if row[i] is not None]
+            position_plot = section == 0 and self.plot_mode == MODES[1]
+            midpoint = (min(values) + max(values)) / 2 if position_plot and values else 0.0
+            peak = max((abs(value - midpoint) for value in values), default=0.0)
+            scale = max(0.5 if position_plot else 1.0, peak * 1.10)
+            plot_background = c.create_rectangle(x0, y0, x1, y1, fill=BG, outline="")
+            mid_y = (y0 + y1) / 2
+            for seconds in (8, 6, 4, 2, 0):
+                x = x1 - seconds * (x1 - x0) / 8
+                c.create_line(x, y0, x, y1, fill=BORDER)
+                c.create_text(x, y1 + 12, text=f"{-seconds} s", fill=MUTED,
+                              font=("Segoe UI", 9))
             for level in (1, 0, -1):
                 y = y0 + (1 - level) * (y1 - y0) / 2
-                c.create_line(x0, y, x1, y, fill="#dce6ec")
-                c.create_text(x0 - 7, y, anchor="e", text=f"{level * scale:.1f}", fill=MUTED)
-            if not rows:
+                c.create_line(x0, y, x1, y, fill=BORDER if level else "#50627c")
+                c.create_text(x0 - 7, y, anchor="e", text=f"{midpoint + level * scale:.1f}", fill=MUTED)
+            if not values:
                 c.create_text((x0 + x1) / 2, (y0 + y1) / 2,
                               text="等待遥测", fill=MUTED)
-            for index, color in columns:
+            for series, (index, color, _) in enumerate(columns):
                 coords = []
                 for row in rows:
+                    if row[index] is None:
+                        continue
                     x = x1 - (now - row[0]) * (x1 - x0) / 8.0
-                    y = y0 + (1 - row[index] / scale) * (y1 - y0) / 2
+                    y = mid_y - (row[index] - midpoint) / scale * (y1 - y0) / 2
                     coords.extend((x, y))
                 if len(coords) >= 4:
-                    c.create_line(*coords, fill=color, width=2)
+                    if series == 0:
+                        area = c.create_polygon(coords[0], mid_y, *coords, coords[-2], mid_y,
+                                                fill="#16342f", outline="")
+                        c.tag_raise(area, plot_background)
+                    c.create_line(*coords, fill=color, width=2, dash=(5, 3) if series else ())
 
     def update(self):
         if self.closing:
@@ -763,8 +1154,14 @@ class BenchApp:
                 self.apply_sample(value)
             elif event == "bulk":
                 self.bulk_status.set(value)
+            elif event == "export":
+                self.export_button.configure(state="normal")
+                self.status.set(value)
             elif event == "parameter":
                 name, data = value
+                if name == POSITION_GAIN and isinstance(data, (int, float)):
+                    self.position_gain_readout.set(f"位置环 P · 当前 {data:.6g}")
+                    self.position_gain_input.set(f"{data:.6g}")
                 if name in self.entries:
                     self.tree.set(name, "value", str(data))
                     if name in self.tree.selection():
