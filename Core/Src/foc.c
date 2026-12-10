@@ -263,7 +263,7 @@ void reset_foc(ControllerStruct *controller){
  * MOT_TEMP = ADC3_CH6 → adc_measurements_[2]（见 main.c 的 start_general_purpose_adc）。
  * 这两个 DMA 目标每个 PWM 周期刷新，主循环读到的永远是最新值。
  * 只用于监控和（默认关闭的）温度保护：不参与电流环，也不在这里 printf。 */
-static const float fet_thermistor_poly[] = { 296.7f, -385.7f, 257.1f, -26.81f };
+static const float fet_thermistor_poly[] = {-2111.0919f, 2019.4290f, -752.6279f, 138.6995f };
 static const float mot_thermistor_poly[] = {-296.7f, 504.3f, -375.8f, 141.3f };
 
 #define THERM_LPF_TAU	0.1f
