@@ -399,7 +399,9 @@ static void test_trap_step(void)
     memset(&tr, 0, sizeof(tr));
     /* 0 → 2 rad，1 rad/s 巡航，10 rad/s² 加减速：约 2.1 s */
     while (moving && (steps < 40000)) {
-        moving = ml_trap_step(&tr, dt, 2.0f, 1.0f, 10.0f, 10.0f, &p, &v);
+        p = 2.0f; v = 0.0f;                  /* motion_control 每拍重新初始化输出变量 */
+        moving = ml_trap_step(&tr, dt, 2.0f, 0.0f, 0.0f, 1.0f, 10.0f, 10.0f, &p, &v);
+        if (steps == 0) { CHECK_NEAR(p, 0.0f, 0.0f); }
         if (fabsf(v) > vmax_seen) { vmax_seen = fabsf(v); }
         steps++;
     }
@@ -409,7 +411,7 @@ static void test_trap_step(void)
     CHECK(steps > 8000 && steps < 9000);        /* ≈ 2.1 s * 4000 */
 
     /* 到位后再调用：停在终点，返回 0，位置不漂 */
-    moving = ml_trap_step(&tr, dt, 2.0f, 1.0f, 10.0f, 10.0f, &p, &v);
+    moving = ml_trap_step(&tr, dt, 2.0f, 0.0f, 0.0f, 1.0f, 10.0f, 10.0f, &p, &v);
     CHECK(moving == 0);
     CHECK_NEAR(p, 2.0f, 1e-5f);
     CHECK_NEAR(tr.t, tr.tf, 0.0f);              /* 时间冻结，不会无限增长 */
@@ -417,17 +419,20 @@ static void test_trap_step(void)
     /* 目标中途改变：从当前点续规划，不跳变 */
     memset(&tr, 0, sizeof(tr));
     p = 0.0f; v = 0.0f;
-    for (int i = 0; i < 100; i++) { ml_trap_step(&tr, dt, 5.0f, 1.0f, 10.0f, 10.0f, &p, &v); }
+    for (int i = 0; i < 100; i++) { ml_trap_step(&tr, dt, 5.0f, 0.0f, 0.0f, 1.0f, 10.0f, 10.0f, &p, &v); }
     float p_before = p;
+    float v_before = v;
     CHECK(p > 0.0f && p < 1.0f);
-    ml_trap_step(&tr, dt, -1.0f, 1.0f, 10.0f, 10.0f, &p, &v);   /* 立刻反向 */
-    CHECK_NEAR(p, p_before, 0.02f);             /* 一拍内不跳 */
+    p = -1.0f; v = 0.0f;
+    ml_trap_step(&tr, dt, -1.0f, 0.0f, 0.0f, 1.0f, 10.0f, 10.0f, &p, &v);   /* 立刻反向 */
+    CHECK_NEAR(p, p_before, 1e-6f);
+    CHECK_NEAR(v, v_before, 1e-6f);
     CHECK(tr.xf == -1.0f);
 
     /* 非法的 vel/accel：退化成直接跟随目标，不卡死 */
     memset(&tr, 0, sizeof(tr));
     p = 0.0f; v = 9.0f;
-    moving = ml_trap_step(&tr, dt, 3.0f, 0.0f, 0.0f, 0.0f, &p, &v);
+    moving = ml_trap_step(&tr, dt, 3.0f, 0.0f, 9.0f, 0.0f, 0.0f, 0.0f, &p, &v);
     CHECK(moving == 0);
     CHECK_NEAR(p, 3.0f, 0.0f);
     CHECK_NEAR(v, 0.0f, 0.0f);

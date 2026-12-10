@@ -22,6 +22,16 @@ from rmc import EpError, TransportError, connect
 
 RAD_PER_RPM = 2 * math.pi / 60
 POSITION_GAIN = "config.pos_gain"
+OUTER_GAINS = ("config.vel_gain", "config.vel_integrator_gain", POSITION_GAIN)
+OUTER_TUNE_INPUTS = ("config.kt", "config.gr", "config.omega_c", "config.tune_margin")
+OUTER_TUNE_ENDPOINTS = {
+    "action.measure_inertia", "action.tune_gains", "system.inertia_status", "telemetry.mode",
+    "config.pre_calibrated", "config.inertia", *OUTER_GAINS, *OUTER_TUNE_INPUTS,
+}
+INERTIA_ERRORS = {
+    3: "测量开始时轴仍在移动", 4: "突破电流超时", 5: "采样不足或测量超时",
+    6: "激励不足，惯量结果不可信", 7: "无法进入电机模式",
+}
 FAULT_LIGHTS = (
     (1 << 0, "母线过压"), (1 << 4, "母线欠压"),
     (1 << 1, "相过流"), (1 << 3, "跟随误差"),
@@ -46,13 +56,19 @@ EXPORT_COLUMNS = (
     ("故障位", "telemetry.fault", 1.0),
 )
 FEEDBACK = (
-    "telemetry.velocity", "telemetry.v_setpoint", "telemetry.i_q",
+    "telemetry.velocity", "telemetry.v_setpoint", "telemetry.i_q", "telemetry.i_q_des",
     "telemetry.i_d", "telemetry.v_bus", "telemetry.fault",
     "telemetry.gate_drive", "telemetry.position", "command.mode",
-    "command.p_des", "telemetry.torque", "command.t_ff", "system.save_status",
+    "command.p_des", "telemetry.torque", "command.t_ff",
+    "telemetry.mos_temp", "telemetry.mot_temp", "system.save_status",
+)
+TEMPERATURE_METRICS = (
+    ("telemetry.mos_temp", "板温"),
+    ("telemetry.mot_temp", "电机温度"),
 )
 CAN_BACKENDS = ("slcan", "pcan", "socketcan", "gs_usb", "vector", "kvaser", "ixxat")
-MODES = ("速度环 CSV", "位置环 CSP", "阻抗 MIT")
+IQ_MODE = 3  # GUI selection. The firmware uses impedance mode with zero stiffness and damping.
+MODES = ("速度环", "位置环", "MIT", "电流环")
 PLOT_MODES = {0: MODES[2], 1: MODES[0], 2: MODES[1]}
 MOTION_PLOTS = {
     MODES[0]: ("输出轴速度（RPM）", "telemetry.velocity", "telemetry.v_setpoint",
@@ -61,6 +77,8 @@ MOTION_PLOTS = {
                180 / math.pi, "实测", "目标"),
     MODES[2]: ("MIT 输出轴转矩（N·m）", "telemetry.torque", "command.t_ff",
                1.0, "估算", "前馈"),
+    MODES[3]: ("q 轴电流（A）", "telemetry.i_q", "telemetry.i_q_des",
+               1.0, "实测", "给定"),
 }
 
 
@@ -109,9 +127,17 @@ class Motion:
     kp: float = 0.0
     kd: float = 0.0
     torque: float = 0.0
+    torque_per_amp: float = 0.0
+    iq_limit: float = 0.0
+
+    @property
+    def wire_mode(self):
+        return 0 if self.mode == IQ_MODE else self.mode
 
     @property
     def refresh_path(self):
+        if self.mode == IQ_MODE:
+            return "command.t_ff"
         return "command.p_des" if self.mode == 2 else "command.v_des"
 
 
@@ -140,6 +166,9 @@ class LinkWorker(threading.Thread):
         self.bulk_failed = 0
         self.next_bulk_read = 0.0
         self.zero_pending = None
+        self.tune_deadline = None
+        self.inertia_running = False
+        self.next_tune_poll = 0.0
 
     def post(self, action, value=None):
         if action == "disconnect":
@@ -180,6 +209,7 @@ class LinkWorker(threading.Thread):
 
     def disconnect(self):
         self.cancel_bulk()
+        self.finish_outer_tune()
         self.zero_pending = None
         if self.device:
             try:
@@ -234,9 +264,11 @@ class LinkWorker(threading.Thread):
             raise ValueError("请先点击使能")
         if self.read("telemetry.fault"):
             raise ValueError("故障已锁存")
+        if self.motion and (self.motion.mode != motion.mode or motion.mode == 0):
+            raise ValueError("请先停机，再切换控制模式或重设 MIT 参数")
+        if motion.mode == IQ_MODE:
+            self.prepare_iq_motion(motion)
         if self.motion:
-            if self.motion.mode != motion.mode or motion.mode == 0:
-                raise ValueError("请先停机，再切换控制模式或重设 MIT 参数")
             if motion.capture_position:
                 motion.target = self.read("telemetry.position")
             self.motion = motion
@@ -258,16 +290,41 @@ class LinkWorker(threading.Thread):
             self.write("command.v_des", self.speed_sent)
         elif motion.mode == 2:
             self.write("command.p_des", motion.target)
+        elif motion.mode == IQ_MODE:
+            self.write("command.kp", 0.0)
+            self.write("command.kd", 0.0)
+            self.write("command.v_des", 0.0)
+            self.write("command.t_ff", motion.target * motion.torque_per_amp)
         else:
             self.write("command.p_des", motion.target)
             self.write("command.v_des", 0.0)
             self.write("command.t_ff", motion.torque)
             self.write("command.kd", motion.kd)
             self.write("command.kp", motion.kp)
-        self.write("command.mode", motion.mode)
+        self.write("command.mode", motion.wire_mode)
         self.motion = motion
         self.last_sent = self.next_send = time.monotonic()
         self.emit("message", f"给定已下发，驱动超时 {lease_ms} ms")
+
+    def prepare_iq_motion(self, motion):
+        if self.motion:
+            motion.iq_limit = self.motion.iq_limit
+            motion.torque_per_amp = self.motion.torque_per_amp
+        else:
+            paths = ("config.enable_mtpa", "config.i_fw_max", "config.kt", "config.gr",
+                     "config.i_max", "command.kp", "command.kd", "command.t_ff", "telemetry.i_q_des")
+            if any(path not in self.device.by_name for path in paths):
+                raise ValueError("当前固件缺少 Iq 模式所需端点")
+            if self.read("config.enable_mtpa") or self.read("config.i_fw_max") != 0:
+                raise ValueError("Iq 模式要求关闭 MTPA，并将 config.i_fw_max 设为 0")
+            kt = self.read("config.kt")
+            gear_ratio = self.read("config.gr")
+            motion.iq_limit = self.read("config.i_max")
+            motion.torque_per_amp = kt * gear_ratio
+            if not all(math.isfinite(value) and value > 0 for value in (kt, gear_ratio, motion.iq_limit)):
+                raise ValueError("请先确认 Kt、减速比和电流上限有效")
+        if not math.isfinite(motion.target) or abs(motion.target) > motion.iq_limit:
+            raise ValueError(f"Iq 给定必须在 ±{motion.iq_limit:g} A 以内")
 
     def refresh(self, now):
         motion = self.motion
@@ -283,6 +340,8 @@ class LinkWorker(threading.Thread):
             value = self.speed_sent
         elif motion.mode == 0:
             value = 0.0  # MIT refreshes the lease without reapplying stiffness or torque.
+        elif motion.mode == IQ_MODE:
+            value *= motion.torque_per_amp
         self.write(motion.refresh_path, value)
         self.last_sent = now
         self.next_send = now + min(0.020, self.lease / 3)
@@ -324,20 +383,98 @@ class LinkWorker(threading.Thread):
         self.zero_pending = None
         self.emit("message", message)
 
+    def start_outer_tune(self):
+        if not OUTER_TUNE_ENDPOINTS.issubset(self.device.by_name):
+            raise ValueError("当前固件缺少惯量标定或外环整定端点")
+        if self.motion or self.read("telemetry.gate_drive") or self.read("telemetry.mode") != 0:
+            raise ValueError("请停机并回到菜单后再整定外环")
+        if self.read("telemetry.fault") or not self.read("config.pre_calibrated"):
+            raise ValueError("请先清故障并完成电机校准")
+        if self.read("system.inertia_status") == 1:
+            raise ValueError("设备已经在测量惯量")
+        if self.stop_requested.is_set() or self.shutdown_requested.is_set():
+            return
+        self.cancel_bulk()
+        self.owned_gate = True
+        self.tune_deadline = time.monotonic() + 15.0
+        self.inertia_running = False
+        self.next_tune_poll = 0.0
+        self.device.call("action.measure_inertia")
+        self.emit("tuning", True)
+        self.emit("message", "正在测量惯量，点击「停机」可中止")
+
+    def finish_outer_tune(self, message=None):
+        if self.tune_deadline is not None:
+            self.tune_deadline = None
+            self.emit("tuning", False)
+            if message:
+                self.emit("message", message)
+
+    def poll_outer_tune(self, now):
+        self.next_tune_poll = now + 0.15
+        if self.read("telemetry.fault"):
+            self.idle()
+            self.finish_outer_tune("设备报故障，外环整定已中止")
+            return
+        if now >= self.tune_deadline:
+            self.idle()
+            self.finish_outer_tune("惯量测量未在时限内完成，未计算增益")
+            return
+        status = self.read("system.inertia_status")
+        if status == 1:
+            self.inertia_running = True
+            return
+        if not self.inertia_running:
+            return
+        if status in INERTIA_ERRORS:
+            self.idle()
+            self.finish_outer_tune(f"惯量测量失败：{INERTIA_ERRORS[status]}")
+            return
+        if status != 2 or self.read("telemetry.gate_drive") or self.read("telemetry.mode") != 0:
+            return
+
+        inertia = self.read("config.inertia")
+        kt, gr, omega, margin = (self.read(path) for path in OUTER_TUNE_INPUTS)
+        if not all(math.isfinite(v) and v > 0 for v in (inertia, kt, gr, omega)):
+            self.idle()
+            self.finish_outer_tune("惯量或整定输入无效，未计算增益")
+            return
+        if self.stop_requested.is_set() or self.shutdown_requested.is_set():
+            return
+        self.owned_gate = False
+        self.device.call("action.tune_gains")
+        actual = tuple(self.read(path) for path in OUTER_GAINS)
+        self.emit("parameter", ("config.inertia", inertia))
+        for path, gain in zip(OUTER_GAINS, actual):
+            self.emit("parameter", (path, gain))
+        # CAN action acknowledgements do not report whether the handler accepted the request.
+        proportional = (margin if margin > 0 else 1.0) * inertia * omega / (kt * gr)
+        expected = (min(proportional, 2000.0),
+                    min(proportional * max(5.0, min(30.0, omega / 25.0)), 200000.0),
+                    min(omega / 30.0, 1000.0))
+        if all(math.isclose(a, b, rel_tol=1e-4, abs_tol=1e-6) for a, b in zip(actual, expected)):
+            vp, vi, pp = actual
+            self.finish_outer_tune(f"已整定到 RAM · J {inertia:.6g} · 速度 P {vp:.5g} / I {vi:.5g} · 位置 P {pp:.5g}")
+        else:
+            self.finish_outer_tune("已回读增益，但与当前固件整定公式不符，请检查参数表")
+
     def poll(self, now):
         name = FEEDBACK[self.poll_index]
         self.poll_index = (self.poll_index + 1) % len(FEEDBACK)
         self.next_read = now + 0.004
-        if name not in self.device.by_name:
+        source = name
+        if name == "telemetry.mos_temp" and name not in self.device.by_name:
+            source = "telemetry.temperature"
+        if source not in self.device.by_name:
             return
-        value = self.read(name)
+        value = self.read(source)
         self.samples[name] = value
         if self.zero_pending and name == "system.save_status":
             self.check_zero(now, value)
         if self.motion and (
             (name == "telemetry.fault" and value)
             or (name == "telemetry.gate_drive" and not value)
-            or (name == "command.mode" and value != self.motion.mode)
+            or (name == "command.mode" and value != self.motion.wire_mode)
         ):
             # Fault protection in the firmware already shuts off the gate.
             # Keep latched faults visible until the user explicitly clears them.
@@ -348,7 +485,7 @@ class LinkWorker(threading.Thread):
                     self.idle(force=True)
             self.emit("message", "运动已中止，请检查模式和故障状态")
         if self.poll_index == 0 or name in ("telemetry.fault", "telemetry.gate_drive"):
-            self.emit("sample", self.samples.copy())
+            self.emit("sample", {**self.samples, "local_motion_mode": self.motion.mode if self.motion else None})
 
     def dispatch(self, action, value, epoch):
         if action == "connect":
@@ -359,10 +496,14 @@ class LinkWorker(threading.Thread):
             self.disconnect()
         elif not self.device:
             raise ValueError("请先连接设备")
-        elif action in ("enable", "motion") and epoch != self.motion_epoch:
+        elif action in ("enable", "motion", "outer_tune") and epoch != self.motion_epoch:
             return
-        elif self.zero_pending and action in ("enable", "motion", "write", "action"):
+        elif self.tune_deadline is not None and action in ("enable", "motion", "write", "action", "outer_tune", "read_all"):
+            raise ValueError("外环整定正在运行")
+        elif self.zero_pending and action in ("enable", "motion", "write", "action", "outer_tune"):
             raise ValueError("请等待机械零点设置完成")
+        elif action == "outer_tune":
+            self.start_outer_tune()
         elif action == "enable":
             self.cancel_bulk()
             self.enable()
@@ -418,6 +559,7 @@ class LinkWorker(threading.Thread):
                     if self.stop_requested.is_set():
                         self.stop_requested.clear()
                         self.cancel_bulk()
+                        self.finish_outer_tune()
                         self.idle(force=True)
                     now = time.monotonic()
                     if self.motion and now >= self.next_send:
@@ -428,6 +570,8 @@ class LinkWorker(threading.Thread):
                         request = None
                     if request:
                         self.dispatch(*request)
+                    elif self.tune_deadline is not None and now >= self.next_tune_poll:
+                        self.poll_outer_tune(now)
                     elif self.bulk_names and now >= self.next_bulk_read:
                         self.read_bulk_parameter()
                     elif self.device and now >= self.next_read:
@@ -475,6 +619,7 @@ class BenchApp:
         self.latest = {}
         self.last_plot = 0.0
         self.connected = False
+        self.tune_supported = False
         self.buttons = []
         self.root.title("旗新动力 电机台架")
         self.root.geometry("1180x790")
@@ -608,18 +753,22 @@ class BenchApp:
         tiles = tk.Frame(parent, bg=BG)
         tiles.pack(fill="x", pady=(0, 12))
         self.metrics = {}
-        for col, (key, label, color) in enumerate((
-            ("speed", "输出轴转速 / RPM", CYAN), ("iq", "Iq 电流 / A", CYAN),
-            ("id", "Id 电流 / A", BLUE), ("bus", "母线电压 / V", INK),
+        readouts = (
+            ("speed", "转速 RPM", CYAN), ("position", "当前位置 °", CYAN),
+            ("torque", "估算转矩 N·m", INK), ("iq", "Iq / A", CYAN),
+            ("id", "Id / A", BLUE), ("bus", "母线电压 V", INK),
+            *((path, f"{title} °C", INK) for path, title in TEMPERATURE_METRICS),
             ("fault", "故障位", INK),
-        )):
-            tiles.columnconfigure(col, weight=1, uniform="metrics")
-            cell = self.card(tiles, padx=13, pady=9)
-            cell.grid(row=0, column=col, sticky="nsew", padx=(0, 8 if col < 4 else 0))
-            ttk.Label(cell, text=label, style="Muted.TLabel").pack(anchor="w")
+        )
+        for col, (key, label, color) in enumerate(readouts):
+            tiles.columnconfigure(col, weight=1, minsize=116 if key == "position" else 0)
+            cell = self.card(tiles, padx=5, pady=7)
+            cell.grid(row=0, column=col, sticky="nsew", padx=(0, 4 if col < len(readouts) - 1 else 0))
+            tk.Label(cell, text=label, bg=PANEL, fg=MUTED, font=(UI_FONT, 8),
+                     padx=0, pady=0).pack(anchor="w")
             variable = tk.StringVar(value="—")
             readout = tk.Label(cell, textvariable=variable, bg=PANEL, fg=color,
-                               font=("Consolas", 21, "bold"))
+                               font=("Consolas", 14, "bold"), padx=0, pady=0)
             readout.pack(anchor="w", pady=(3, 0))
             if key == "fault":
                 self.fault_readout = readout
@@ -638,7 +787,7 @@ class BenchApp:
         self.mode_fields.pack(fill="x")
         self.fields = {key: tk.StringVar(value=value) for key, value in (
             ("rpm", "0"), ("ramp", "10"), ("position", "0"),
-            ("kp", "2.0"), ("kd", "0.10"), ("torque", "0"),
+            ("kp", "2.0"), ("kd", "0.10"), ("torque", "0"), ("iq", "0"),
         )}
         self.capture_position = tk.BooleanVar(value=True)
         actions = tk.Frame(sidebar, bg=PANEL)
@@ -784,6 +933,8 @@ class BenchApp:
         ]
         if mode == MODES[2]:
             fields += [("kp", "Kp  N·m/rad"), ("kd", "Kd  N·m/(rad/s)"), ("torque", "前馈 N·m")]
+        elif mode == MODES[3]:
+            fields = [("iq", "电机侧 Iq 给定 (A)")]
         for index, (key, label) in enumerate(fields):
             row, col = (2 * (index // 2), index % 2) if mode == MODES[2] else (index, 0)
             caption = tk.Label(self.mode_fields, text=label, bg=PANEL, fg=MUTED, anchor="w")
@@ -794,9 +945,12 @@ class BenchApp:
                 entry.grid(row=row + 1, column=col, sticky="w", pady=(0, 2))
             else:
                 entry.grid(row=row, column=1, sticky="w", pady=1)
-        if mode != MODES[0]:
+        if mode in (MODES[1], MODES[2]):
             ttk.Checkbutton(self.mode_fields, text="以当前位置为目标",
                             variable=self.capture_position).grid(columnspan=2, sticky="w", pady=2)
+        elif mode == MODES[3]:
+            tk.Label(self.mode_fields, text="持续给 Iq 会使电机转动", bg=PANEL, fg=MUTED).grid(
+                columnspan=2, sticky="w", pady=2)
         if mode == MODES[1]:
             self.position_tuning.pack(fill="x", pady=(3, 0), before=self.fault_panel)
         else:
@@ -828,7 +982,13 @@ class BenchApp:
 
     def update_plot_mode(self, data):
         actual = PLOT_MODES.get(data.get("command.mode")) if data.get("telemetry.gate_drive") else None
-        mode = actual or self.mode.get()
+        local_mode = data.get("local_motion_mode")
+        if local_mode == IQ_MODE and actual == MODES[2]:
+            mode = MODES[3]
+        elif local_mode is None and actual == MODES[2] and self.mode.get() == MODES[3]:
+            mode = MODES[3]  # Gate is enabled before the first setpoint is sent.
+        else:
+            mode = actual or self.mode.get()
         if mode != self.plot_mode:
             self.plot_mode = mode
             self.history.clear()
@@ -842,6 +1002,8 @@ class BenchApp:
                             ("保存到 Flash", "action.save")):
             self.add_button(actions, label, lambda p=path: self.worker.post("action", p))
         self.zero_button = self.add_button(actions, "设当前位置为机械零点", self.set_zero)
+        self.tune_button = self.add_button(actions, "一键整定外环", self.confirm_outer_tune,
+                                           style="Run.TButton")
         self.position_text = tk.StringVar(value="当前位置 —")
         ttk.Label(actions, textvariable=self.position_text, style="Muted.TLabel").pack(side="right", padx=8)
         table = self.card(parent)
@@ -899,6 +1061,15 @@ class BenchApp:
                                parent=self.root, default="no"):
             self.worker.post("action", "action.zero")
 
+    def confirm_outer_tune(self):
+        if messagebox.askyesno(
+            "一键整定外环",
+            "测量惯量时电机会自动转动。请确认轴已静止，并有足够的活动行程。\n"
+            "测量成功后会重新计算速度环 P、I 和位置环 P，结果写入 RAM。",
+            parent=self.root, default="no",
+        ):
+            self.worker.post("outer_tune")
+
     def read_all_parameters(self):
         names = tuple(name for name, ep in self.entries.items() if "r" in ep.get("access", ""))
         if names:
@@ -953,6 +1124,8 @@ class BenchApp:
                 if ramp <= 0:
                     raise ValueError("斜坡必须大于 0 RPM/s")
                 motion = Motion(1, rpm * RAD_PER_RPM, ramp=ramp * RAD_PER_RPM)
+            elif mode == MODES[3]:
+                motion = Motion(IQ_MODE, self.number(self.fields["iq"].get()))
             else:
                 use_position = self.capture_position.get()
                 pos = 0.0 if use_position else math.radians(self.number(self.fields["position"].get()))
@@ -998,6 +1171,8 @@ class BenchApp:
         self.connected = eps is not None
         self.connect_button.configure(text="断开" if self.connected else "连接", state="normal")
         self.set_buttons(self.connected)
+        self.tune_supported = OUTER_TUNE_ENDPOINTS.issubset(ep["name"] for ep in eps or ())
+        self.tune_button.configure(state="normal" if self.tune_supported else "disabled")
         if self.tree.get_children():
             self.tree.delete(*self.tree.get_children())
         self.entries.clear()
@@ -1043,8 +1218,11 @@ class BenchApp:
     def apply_sample(self, data):
         self.latest = data
         position = data.get("telemetry.position")
-        if position is not None:
-            self.position_text.set(f"当前位置 {math.degrees(position):+.2f}°")
+        angle = f"{math.degrees(position):+.2f}" if position is not None and math.isfinite(position) else "—"
+        self.position_text.set(f"当前位置 {angle}°" if angle != "—" else "当前位置 —")
+        self.metrics["position"].set(angle)
+        torque = data.get("telemetry.torque")
+        self.metrics["torque"].set(f"{torque:+.2f}" if torque is not None and math.isfinite(torque) else "—")
         speed = data.get("telemetry.velocity")
         iq = data.get("telemetry.i_q")
         id_current = data.get("telemetry.i_d")
@@ -1054,6 +1232,10 @@ class BenchApp:
                                 ("fault", data.get("telemetry.fault"), "0x{:X}")):
             if value is not None:
                 self.metrics[key].set(fmt.format(value))
+        for path, _ in TEMPERATURE_METRICS:
+            temperature = data.get(path)
+            self.metrics[path].set(f"{temperature:.1f}" if temperature is not None
+                                   and math.isfinite(temperature) else "—")
         gate = data.get("telemetry.gate_drive")
         fault = data.get("telemetry.fault", 0)
         self.update_fault_lights(data.get("telemetry.fault"))
@@ -1154,6 +1336,8 @@ class BenchApp:
                 self.apply_sample(value)
             elif event == "bulk":
                 self.bulk_status.set(value)
+            elif event == "tuning":
+                self.tune_button.configure(state="disabled" if value or not self.tune_supported else "normal")
             elif event == "export":
                 self.export_button.configure(state="normal")
                 self.status.set(value)

@@ -248,6 +248,7 @@ typedef struct{
 	float y_accel;			// 加速段结束时的位置
 	float t;				// 规划内时间
 	float goal;				// 上次规划的目标（指令变了就重规划）
+	float ref_pos, ref_vel;	// 上一拍发给位置环的轨迹位置和速度
 	uint8_t planned;		// 0 = 还没规划过（第一拍要从实测位置起步）
 } ml_trap_t;
 
@@ -307,6 +308,8 @@ static inline int ml_trap_plan(ml_trap_t *tr, float xf, float xi, float vi,
 	tr->y_accel = xi + vi*tr->ta + 0.5f*tr->ar*tr->ta*tr->ta;
 	tr->t = 0.0f;
 	tr->goal = xf;
+	tr->ref_pos = xi;
+	tr->ref_vel = vi;
 	tr->planned = 1;
 	return 1;
 }
@@ -349,12 +352,13 @@ static inline void ml_trap_eval(const ml_trap_t *tr, float t,
  * 返回 1 = 还在走，0 = 已到终点（此时 *pos 精确等于目标）。
  * 时间在结束时冻结在 tf，不会无限增长（float32 长时间累加会丢精度）。 */
 static inline int ml_trap_step(ml_trap_t *tr, float dt, float goal,
+                               float measured_pos, float measured_vel,
                                float vmax, float amax, float dmax,
                                float *pos, float *vel)
 {
 	if (!tr->planned || !(goal == tr->goal)) {
-		float xi = pos ? *pos : goal;
-		float vi = vel ? *vel : 0.0f;
+		float xi = tr->planned ? tr->ref_pos : measured_pos;
+		float vi = tr->planned ? tr->ref_vel : measured_vel;
 		if (!ml_trap_plan(tr, goal, xi, vi, vmax, amax, dmax)) {
 			/* 参数非法：直接跟随目标，至少不能把关节卡在旧设定值上 */
 			tr->planned = 0;
@@ -364,17 +368,13 @@ static inline int ml_trap_step(ml_trap_t *tr, float dt, float goal,
 		}
 	}
 
-	if (tr->t >= tr->tf) {
-		if (pos) { *pos = tr->xf; }
-		if (vel) { *vel = 0.0f; }
-		return 0;
-	}
-
-	ml_trap_eval(tr, tr->t, pos, vel, 0);
-	tr->t += dt;
+	int moving = tr->t < tr->tf;
+	ml_trap_eval(tr, tr->t, &tr->ref_pos, &tr->ref_vel, 0);
+	if (pos) { *pos = tr->ref_pos; }
+	if (vel) { *vel = tr->ref_vel; }
 	/* 时间冻结在 tf：长时间停在终点时 float32 也不会丢精度 */
-	if (tr->t > tr->tf) { tr->t = tr->tf; }
-	return 1;
+	if (moving) { tr->t = fminf(tr->t + dt, tr->tf); }
+	return moving;
 }
 
 /* 把滤波状态对齐到 (pos, vel)：进入 POS_FILTER 时从实测位置起步 */
