@@ -381,7 +381,7 @@ class LinkWorker(threading.Thread):
         if motion.capture_position:
             motion.target = self.read("telemetry.position")
         old_timeout = int(self.read("config.can_timeout"))
-        lease_ms = min(old_timeout, 100) if old_timeout > 0 else 100
+        lease_ms = 500
         if old_timeout != lease_ms:
             self.original_timeout = old_timeout
             lease_ms = int(self.write("config.can_timeout", lease_ms, verify=True))
