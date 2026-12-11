@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 from tkinter import filedialog, messagebox, ttk
 
 import xlsxwriter
+from serial.tools import list_ports
 
 from rmc import EpError, TransportError, connect
 
@@ -54,6 +55,8 @@ EXPORT_COLUMNS = (
     ("估算输出转矩 (N·m)", "telemetry.torque", 1.0),
     ("前馈转矩 (N·m)", "command.t_ff", 1.0),
     ("故障位", "telemetry.fault", 1.0),
+    ("控制板温度 (°C)", "telemetry.mos_temp", 1.0),
+    ("电机温度 (°C)", "telemetry.mot_temp", 1.0),
 )
 FEEDBACK = (
     "telemetry.velocity", "telemetry.v_setpoint", "telemetry.i_q", "telemetry.i_q_des",
@@ -66,7 +69,107 @@ TEMPERATURE_METRICS = (
     ("telemetry.mos_temp", "板温"),
     ("telemetry.mot_temp", "电机温度"),
 )
-CAN_BACKENDS = ("slcan", "pcan", "socketcan", "gs_usb", "vector", "kvaser", "ixxat")
+CONFIG_SUMMARIES = {
+    "i_bw": "电流环带宽",
+    "dt_comp": "死区补偿强度",
+    "dt_comp_tol": "死区补偿过零宽度",
+    "i_max": "峰值电流给定上限",
+    "i_fw_max": "弱磁电流上限",
+    "i_max_cont": "连续电流上限",
+    "i_cal": "电机标定电流",
+    "theta_min": "机械角下限",
+    "theta_max": "机械角上限",
+    "p_max": "输出轴位置上限",
+    "p_min": "输出轴位置下限",
+    "v_max": "输出轴速度上限",
+    "v_min": "输出轴速度下限",
+    "kp_max": "MIT 刚性增益上限",
+    "kd_max": "MIT 阻尼增益上限",
+    "pos_gain": "位置环 P 增益",
+    "vel_gain": "速度环 P 增益",
+    "vel_integrator_gain": "速度环 I 增益",
+    "pos_ff_gain": "位置环速度前馈系数",
+    "accel_limit": "速度斜坡加速上限",
+    "decel_limit": "速度斜坡减速上限",
+    "vel_ramp_rate": "速度斜坡加减速率",
+    "trap_vel_limit": "T 曲线巡航速度上限",
+    "trap_accel_limit": "T 曲线加速度上限",
+    "trap_decel_limit": "T 曲线减速度上限",
+    "input_mode": "选择给定整形方式",
+    "input_bw": "位置跟踪滤波带宽",
+    "torque_ramp_rate": "前馈转矩变化率上限",
+    "enable_vel_limit": "启用速度给定限幅",
+    "enable_torque_vel_lim": "启用转矩模式限速",
+    "enable_mtpa": "启用最大转矩电流比控制",
+    "mtpa_id_frac": "MTPA 的 Id 上限比例",
+    "pos_error_fault": "位置跟随误差保护阈值",
+    "pll_bandwidth": "编码器测速 PLL 带宽",
+    "inertia": "输出轴等效转动惯量",
+    "omega_c": "自动整定目标带宽",
+    "tune_margin": "自动整定增益系数",
+    "vel_loop_prescaler": "速度环执行分频",
+    "pos_loop_prescaler": "位置环执行分频",
+    "gr": "电机到输出轴的减速比",
+    "kt": "电机转矩常数",
+    "ppairs": "电机极对数",
+    "r_phase": "电机相电阻",
+    "l_d": "d 轴电感",
+    "l_q": "q 轴电感",
+    "r_nominal": "标称电机电阻",
+    "r_th": "热阻",
+    "c_th": "热容",
+    "temp_max": "旧版温度阈值（未使用）",
+    "phase_order": "电机相序",
+    "can_id": "CAN 设备节点地址",
+    "can_master": "CAN 主站地址",
+    "can_timeout": "运动命令刷新超时",
+    "can_prot": "选择 CAN 应用协议",
+    "can_baud": "CAN 通信速率",
+    "can_hb_ms": "CAN 心跳发送周期",
+    "can_tdc": "CAN FD 发送延迟补偿",
+    "usb_proto": "选择 USB 通信协议",
+    "m_zero": "机械零位编码器计数",
+    "e_zero": "电角度零位编码器计数",
+    "vbus_ov_trip": "母线过压保护阈值",
+    "vbus_uv_trip": "母线欠压保护阈值",
+    "i_dc_max": "母线电流软限幅",
+    "torque_lim": "输出轴转矩上限",
+    "mit_tau_max": "MIT 转矩编码满量程",
+    "fet_temp_en": "启用控制板过温保护",
+    "fet_temp_lo": "控制板开始降流的温度",
+    "fet_temp_hi": "控制板降至零电流的温度",
+    "mot_temp_en": "启用电机过温保护",
+    "mot_temp_lo": "电机开始降流的温度",
+    "mot_temp_hi": "电机降至零电流的温度",
+    "pre_calibrated": "电机标定完成标记",
+    "gear_teeth_first": "主编码器侧齿轮齿数",
+    "gear_teeth_sec": "副编码器侧齿轮齿数",
+    "gear_sec_reversed": "反转副编码器读数方向",
+    "gear_zero_phase": "双编码器零位相位参考",
+    "gear_zero_count": "双编码器零位计数参考",
+    "gear_ref_valid": "允许用副编码器恢复圈数",
+    "cogging_en": "启用齿槽转矩补偿",
+    "cogging_valid": "齿槽补偿表有效标记",
+    "cogging_gain": "齿槽补偿强度",
+    "cogging_max": "齿槽补偿电流上限",
+    "cogging_pos_thr": "齿槽标定到位误差阈值",
+    "fric_coulomb": "库仑摩擦补偿电流",
+    "fric_viscous": "黏滞摩擦补偿系数",
+    "fric_eps": "摩擦补偿过零速度区间",
+    "vel_est_noise": "遥测速度的噪声目标",
+    "vel_ctrl_noise": "速度环反馈的噪声目标",
+    "dither_amp": "低速抖振电流幅值",
+    "dither_freq": "低速抖振频率",
+    "dither_v_max": "低速抖振的速度上限",
+    "vel_sched_en": "启用速度环增益调度",
+    "cogging_settle_ms": "齿槽标定到位等待时间",
+    "cogging_avg": "齿槽标定平均采样数",
+    "cogging_detrend": "齿槽标定去趋势阶数",
+    "cogging_method": "选择齿槽标定方式",
+    "cogging_sweep_ms": "齿槽标定单圈扫描时间",
+    "cogging_index": "齿槽补偿表读取索引",
+}
+TRANSPORTS = ("UART", "PCAN")
 IQ_MODE = 3  # GUI selection. The firmware uses impedance mode with zero stiffness and damping.
 MODES = ("速度环", "位置环", "MIT", "电流环")
 PLOT_MODES = {0: MODES[2], 1: MODES[0], 2: MODES[1]}
@@ -587,10 +690,11 @@ class LinkWorker(threading.Thread):
             self.disconnect()
 
 
-BG, PANEL, INK, MUTED = "#0b111c", "#151f2e", "#edf3ff", "#a4b3ca"
-NAV, CYAN, BLUE, RED = "#101827", "#54e4c0", "#a1adff", "#ff8599"
-BORDER, SUBTLE = "#2b3a51", "#101827"
-ACTIVE, SELECTED, ACTION_INK = "#23324a", "#303e69", "#121a2a"
+BG, PANEL, INK, MUTED = "#0d131d", "#161f2d", "#edf3ff", "#a9b8ce"
+NAV, CYAN, BLUE, RED = "#121a27", "#5ce5c1", "#9fb5ff", "#ff879a"
+BORDER, SUBTLE = "#303e53", "#101824"
+ACTIVE, SELECTED, ACTION_INK = "#25354c", "#334974", "#101827"
+GRID, BASELINE, TRACE_FILL = "#243247", "#4b617b", "#163730"
 UI_FONT = "Microsoft YaHei UI"
 
 
@@ -647,12 +751,16 @@ class BenchApp:
                       bordercolor=[("disabled", BORDER)],
                       foreground=[("disabled", MUTED)])
         style.configure("Compact.Run.TButton", padding=(8, 3))
-        style.configure("TEntry", padding=(7, 6), fieldbackground=SUBTLE)
-        style.configure("Compact.TEntry", padding=(6, 2), fieldbackground=SUBTLE)
-        style.configure("TCombobox", padding=(7, 6), arrowsize=13, arrowcolor=MUTED)
-        style.map("TCombobox", fieldbackground=[("readonly", SUBTLE)],
-                  selectforeground=[("readonly", INK)], selectbackground=[("readonly", SUBTLE)])
-        style.configure("TEntry", insertcolor=INK, selectbackground=SELECTED, selectforeground=INK)
+        for field_style in ("TEntry", "TCombobox"):
+            style.configure(field_style, padding=(7, 6), fieldbackground=SUBTLE, insertcolor=INK,
+                            selectbackground=SELECTED, selectforeground=INK)
+            style.map(field_style, fieldbackground=[("disabled", PANEL), ("!disabled", SUBTLE)],
+                      bordercolor=[("focus", BLUE)], foreground=[("disabled", MUTED)],
+                      selectbackground=[("readonly", SUBTLE), ("!readonly", SELECTED)],
+                      selectforeground=[("!disabled", INK)])
+        style.configure("Compact.TEntry", padding=(6, 2))
+        style.configure("TCombobox", arrowsize=13, arrowcolor=MUTED)
+        style.map("TCombobox", background=[("pressed", SELECTED), ("active", ACTIVE)])
         style.configure("TCheckbutton", indicatorbackground=SUBTLE, indicatorforeground=INK)
         style.map("TCheckbutton", background=[("active", PANEL)],
                   indicatorbackground=[("selected", SELECTED), ("active", ACTIVE)])
@@ -666,14 +774,14 @@ class BenchApp:
         style.configure("Muted.TLabel", foreground=MUTED)
         style.configure("Treeview", rowheight=31, foreground=INK, background=PANEL,
                         fieldbackground=PANEL)
-        style.configure("Treeview.Heading", background=SUBTLE, relief="flat",
+        style.configure("Treeview.Heading", background=ACTIVE, relief="flat",
                         font=(UI_FONT, 10, "bold"),
                         padding=(8, 7))
-        style.map("Treeview.Heading", background=[("active", ACTIVE)])
+        style.map("Treeview.Heading", background=[("active", SELECTED)])
         style.map("Treeview", background=[("selected", SELECTED)],
                   foreground=[("selected", INK)])
         style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 9))
-        style.configure("TNotebook.Tab", padding=(18, 8), background=BG, foreground=MUTED)
+        style.configure("TNotebook.Tab", padding=(18, 8), background=NAV, foreground=MUTED)
         style.map("TNotebook.Tab", background=[("selected", SELECTED), ("active", ACTIVE)],
                   foreground=[("selected", INK)])
 
@@ -691,10 +799,12 @@ class BenchApp:
     def build(self, port):
         head = tk.Frame(self.root, bg=NAV, padx=22, pady=16)
         head.pack(fill="x")
-        tk.Label(head, text="旗新动力", bg=NAV, fg=BLUE,
-                 font=(UI_FONT, 11, "bold")).pack(side="left", padx=(0, 15))
-        tk.Label(head, text="电机台架", bg=NAV, fg=INK,
-                 font=(UI_FONT, 20, "bold")).pack(side="left")
+        branding = tk.Frame(head, bg=NAV)
+        branding.pack(side="left")
+        tk.Label(branding, text="旗新动力", bg=NAV, fg=BLUE, padx=0, pady=0,
+                 font=(UI_FONT, 9, "bold")).pack(anchor="w")
+        tk.Label(branding, text="电机台架", bg=NAV, fg=INK, padx=0, pady=0,
+                 font=(UI_FONT, 19, "bold")).pack(anchor="w")
         self.state_text = tk.StringVar(value="未连接")
         self.state_label = tk.Label(head, textvariable=self.state_text, padx=11, pady=5,
                                     font=(UI_FONT, 10, "bold"))
@@ -703,23 +813,36 @@ class BenchApp:
 
         links = self.card(self.root, padx=12, pady=9)
         links.pack(fill="x", padx=18, pady=12)
-        self.transport = tk.StringVar(value="UART")
+        self.transport = tk.StringVar(value=TRANSPORTS[0])
         self.channel = tk.StringVar(value=port)
+        self.uart_port = port
         self.rate = tk.StringVar(value="115200")
         self.node = tk.StringVar(value="1")
         backend = tk.Frame(links, bg=PANEL)
-        backend.pack(side="left", padx=(0, 12))
+        backend.pack(side="left", padx=(0, 8))
         ttk.Label(backend, text="通信接口", style="Muted.TLabel").pack(anchor="w")
-        selector = ttk.Combobox(backend, textvariable=self.transport, values=("UART", *CAN_BACKENDS),
-                                state="readonly", width=12)
+        selector = ttk.Combobox(backend, textvariable=self.transport, values=TRANSPORTS,
+                                state="readonly", width=10)
         selector.pack(pady=(3, 0))
         selector.bind("<<ComboboxSelected>>", self.transport_changed)
-        for label, var, width in (("端口 / 通道", self.channel, 15),
-                                  ("波特率", self.rate, 10), ("CAN 节点", self.node, 4)):
+        channel_field = tk.Frame(links, bg=PANEL)
+        channel_field.pack(side="left", padx=(0, 6))
+        ttk.Label(channel_field, text="端口 / 通道", style="Muted.TLabel").pack(anchor="w")
+        self.channel_box = ttk.Combobox(channel_field, textvariable=self.channel, width=13,
+                                        postcommand=self.refresh_uart_ports)
+        self.channel_box.pack(pady=(3, 0))
+        self.refresh_ports_button = ttk.Button(links, text="刷新串口", style="Compact.TButton",
+                                               command=lambda: self.refresh_uart_ports(report=True))
+        self.refresh_ports_button.pack(side="left", anchor="s", padx=(0, 8))
+        for label, var, width in (("波特率", self.rate, 10), ("CAN 节点", self.node, 4)):
             field = tk.Frame(links, bg=PANEL)
-            field.pack(side="left", padx=(0, 12))
+            field.pack(side="left", padx=(0, 8))
             ttk.Label(field, text=label, style="Muted.TLabel").pack(anchor="w")
-            ttk.Entry(field, textvariable=var, width=width).pack(pady=(3, 0))
+            entry = ttk.Entry(field, textvariable=var, width=width)
+            entry.pack(pady=(3, 0))
+            if var is self.node:
+                self.node_entry = entry
+                entry.state(("disabled",))
         self.connect_button = ttk.Button(links, text="连接", command=self.toggle_connection,
                                          style="Run.TButton")
         self.connect_button.pack(side="left", anchor="s")
@@ -738,8 +861,12 @@ class BenchApp:
         self.build_parameters(params)
 
         self.status = tk.StringVar(value="连接到已标定的控制器后可使能运动。")
-        tk.Label(self.root, textvariable=self.status, anchor="w", padx=20, pady=8,
-                 bg=BG, fg=MUTED).pack(fill="x")
+        self.refresh_uart_ports()
+        footer = tk.Frame(self.root, bg=NAV)
+        footer.pack(fill="x")
+        ttk.Separator(footer).pack(fill="x")
+        tk.Label(footer, textvariable=self.status, anchor="w", padx=20, pady=7,
+                 bg=NAV, fg=MUTED, font=(UI_FONT, 9)).pack(fill="x")
         self.set_buttons(False)
 
     def add_button(self, parent, text, command, side="left", style=None):
@@ -774,7 +901,7 @@ class BenchApp:
                 self.fault_readout = readout
             self.metrics[key] = variable
 
-        sidebar = self.card(parent, padx=12, pady=9)
+        sidebar = self.card(parent, padx=12, pady=5)
         sidebar.pack(side="left", fill="y", padx=(0, 12))
         tk.Label(sidebar, text="运动控制", bg=PANEL, fg=INK,
                  font=(UI_FONT, 12, "bold")).pack(anchor="w", pady=(0, 4))
@@ -813,24 +940,25 @@ class BenchApp:
         self.fault_panel.pack(fill="x", pady=(4, 0))
         ttk.Separator(self.fault_panel).pack(fill="x")
         fault_title = tk.Frame(self.fault_panel, bg=PANEL)
-        fault_title.pack(fill="x", pady=(3, 1))
+        fault_title.pack(fill="x", pady=(4, 2))
         tk.Label(fault_title, text="故障指示", bg=PANEL, fg=INK,
-                 font=(UI_FONT, 10, "bold")).pack(side="left")
+                 font=(UI_FONT, 11, "bold"), padx=0, pady=0).pack(side="left")
         self.fault_panel_status = tk.StringVar()
         ttk.Label(fault_title, textvariable=self.fault_panel_status,
                   style="Muted.TLabel").pack(side="right")
         lights = tk.Frame(self.fault_panel, bg=PANEL)
         lights.pack(fill="x")
+        for column in range(2):
+            lights.columnconfigure(column, weight=1, uniform="fault")
         self.fault_lights = {}
         for index, (mask, title) in enumerate(FAULT_LIGHTS):
-            column = index % 3
-            lights.columnconfigure(column, weight=1, uniform="fault")
+            row, column = divmod(index, 2)
             cell = tk.Frame(lights, bg=PANEL)
-            cell.grid(row=index // 3, column=column, sticky="w")
-            lamp = tk.Canvas(cell, width=14, height=14, bg=PANEL, highlightthickness=0)
-            lamp.pack(side="left", padx=(0, 4))
-            dot = lamp.create_oval(3, 3, 11, 11, width=1)
-            label = tk.Label(cell, text=title, bg=PANEL, font=(UI_FONT, 9), padx=0, pady=0)
+            cell.grid(row=row, column=column, sticky="ew")
+            lamp = tk.Canvas(cell, width=16, height=16, bg=PANEL, highlightthickness=0)
+            lamp.pack(side="left", padx=(0, 6))
+            dot = lamp.create_oval(3, 3, 13, 13, width=1)
+            label = tk.Label(cell, text=title, bg=PANEL, font=(UI_FONT, 10), padx=0, pady=0)
             label.pack(side="left")
             self.fault_lights[mask] = (lamp, dot, label)
         self.update_fault_lights(None)
@@ -1041,10 +1169,15 @@ class BenchApp:
         ttk.Label(editor, textvariable=self.bulk_status, style="Muted.TLabel").pack(side="right", padx=8)
 
     def parameter_brief(self, ep):
+        short = CONFIG_SUMMARIES.get(ep["name"].removeprefix("config."))
+        if short:
+            return short
         brief = ep.get("brief") or self.parameter_briefs.get(ep["name"], "")
-        summary = " ".join(brief.replace("**", "").split()).split("。", 1)[0]
-        if len(summary) > 65:
-            summary = summary[:64].rstrip() + "…"
+        summary = " ".join(brief.replace("**", "").split())
+        for separator in "。；：;:":
+            summary = summary.split(separator, 1)[0]
+        if len(summary) > 22:
+            summary = summary[:21].rstrip() + "…"
         return summary
 
     def show_parameter_description(self, _=None):
@@ -1079,12 +1212,35 @@ class BenchApp:
         for button in self.buttons:
             button.configure(state="normal" if connected else "disabled")
 
+    def refresh_uart_ports(self, report=False):
+        if self.transport.get() != "UART":
+            return
+        try:
+            ports = tuple(info.device for info in sorted(list_ports.comports()))
+        except OSError as exc:
+            self.status.set(f"扫描串口失败：{exc}")
+            return
+        self.channel_box.configure(values=ports)
+        current = self.channel.get().strip().upper()
+        if not self.connected and ports and current not in {port.upper() for port in ports}:
+            self.channel.set(ports[0])
+        if report:
+            self.status.set(f"找到 {len(ports)} 个串口" if ports else "未检测到串口，可手动输入 COM 口")
+
     def transport_changed(self, _):
         mode = self.transport.get()
+        self.node_entry.state(("disabled",) if mode == "UART" else ("!disabled",))
+        if self.refresh_ports_button.instate(("!disabled",)):
+            self.uart_port = self.channel.get()
         self.rate.set("115200" if mode == "UART" else "1000000")
-        suggested = {"pcan": "PCAN_USBBUS1", "socketcan": "can0",
-                     "gs_usb": "0", "vector": "0", "kvaser": "0", "ixxat": "0"}
-        self.channel.set(suggested.get(mode, "COM45" if mode == "UART" else "COM3"))
+        if mode == "UART":
+            self.channel.set(self.uart_port)
+            self.refresh_ports_button.configure(state="normal")
+            self.refresh_uart_ports()
+        else:
+            self.channel_box.configure(values=())
+            self.refresh_ports_button.configure(state="disabled")
+            self.channel.set("PCAN_USBBUS1")
 
     def toggle_connection(self):
         if self.connected:
@@ -1098,11 +1254,13 @@ class BenchApp:
             mode = self.transport.get()
             if mode == "UART":
                 kwargs = {"port": channel, "baud": rate}
-            else:
+            elif mode == "PCAN":
                 node = int(self.node.get())
                 if not 1 <= node <= 127:
                     raise ValueError("CAN 节点号范围为 1–127")
-                kwargs = {"interface": mode, "channel": channel, "bitrate": rate, "node_id": node}
+                kwargs = {"interface": "pcan", "channel": channel, "bitrate": rate, "node_id": node}
+            else:
+                raise ValueError("请选择 UART 或 PCAN")
             self.connect_button.configure(state="disabled")
             self.status.set("正在连接并读取设备描述符…")
             self.worker.post("connect", kwargs)
@@ -1290,16 +1448,16 @@ class BenchApp:
             mid_y = (y0 + y1) / 2
             for seconds in (8, 6, 4, 2, 0):
                 x = x1 - seconds * (x1 - x0) / 8
-                c.create_line(x, y0, x, y1, fill=BORDER)
+                c.create_line(x, y0, x, y1, fill=GRID)
                 c.create_text(x, y1 + 12, text=f"{-seconds} s", fill=MUTED,
                               font=("Segoe UI", 9))
             for level in (1, 0, -1):
                 y = y0 + (1 - level) * (y1 - y0) / 2
-                c.create_line(x0, y, x1, y, fill=BORDER if level else "#50627c")
+                c.create_line(x0, y, x1, y, fill=GRID if level else BASELINE)
                 c.create_text(x0 - 7, y, anchor="e", text=f"{midpoint + level * scale:.1f}", fill=MUTED)
             if not values:
                 c.create_text((x0 + x1) / 2, (y0 + y1) / 2,
-                              text="等待遥测", fill=MUTED)
+                              text="等待测试", fill=MUTED)
             for series, (index, color, _) in enumerate(columns):
                 coords = []
                 for row in rows:
@@ -1311,7 +1469,7 @@ class BenchApp:
                 if len(coords) >= 4:
                     if series == 0:
                         area = c.create_polygon(coords[0], mid_y, *coords, coords[-2], mid_y,
-                                                fill="#16342f", outline="")
+                                                fill=TRACE_FILL, outline="")
                         c.tag_raise(area, plot_background)
                     c.create_line(*coords, fill=color, width=2, dash=(5, 3) if series else ())
 
