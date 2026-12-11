@@ -7,6 +7,7 @@
 #include "drv_adc.h"
 #include "drv_pwm.h"
 #include "drv_spi.h"
+#include "drv_pin.h"
 #include "structs.h"
 #include "motor_io.h"
 #include "timing.h"
@@ -93,6 +94,7 @@ int main(void)
 {
     board_init();
     board_init_console();
+    user_pin_init();
     config_apply_defaults();
     preference_writer_load(&prefs);
     config_apply_limits();
@@ -101,8 +103,10 @@ int main(void)
     comm_encoder.ppairs = PPAIRS;
     if (EN_ENC_LINEARIZATION)
         memcpy(comm_encoder.offset_lut, &ENCODER_LUT, sizeof(comm_encoder.offset_lut));
-    HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
-    gpio_set_pin_output(HPM_GPIO0, 0, 29);
+    // HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
+    // gpio_set_pin_output(HPM_GPIO0, 0, 29);
+    led1_on();
+    led2_on();
     pmsm_adc_init();
     EncSPI_Init();
     clock_add_to_group(clock_watchdog0, 0);

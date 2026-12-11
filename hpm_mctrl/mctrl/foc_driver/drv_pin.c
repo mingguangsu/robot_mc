@@ -1,11 +1,21 @@
 #include "drv_pin.h"
 #include "hpm_gpio_drv.h"
 
-int pmsm_user_pin_init(void)
+int user_pin_init(void)
 {
     int ret = 0;
     // PC08 init
     HPM_IOC->PAD[IOC_PAD_PC08].FUNC_CTL = IOC_PC08_FUNC_CTL_GPIO_C_08;
     gpio_set_pin_output(CAL0_GPIO, CAL0_PORT, CAL0_PIN);
+
+    /* LED1: PA29 */
+    HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
+    gpio_set_pin_output(LED1_GPIO, LED1_PORT, LED1_PIN);
+    led1_off();
+
+    /* LED2: PA28 */
+    HPM_IOC->PAD[IOC_PAD_PA28].FUNC_CTL = IOC_PA28_FUNC_CTL_GPIO_A_28;
+    gpio_set_pin_output(LED2_GPIO, LED2_PORT, LED2_PIN);
+    led2_off();
     return ret;
 }

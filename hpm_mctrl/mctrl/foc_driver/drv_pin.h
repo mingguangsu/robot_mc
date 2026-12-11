@@ -14,7 +14,51 @@ extern "C" {
 #define CAL1_PORT 0  
 #define CAL1_PIN  28
 
-int pmsm_user_pin_init(void);
+#define LED1_GPIO HPM_GPIO0
+#define LED1_PORT 0  /* PA端口 */
+#define LED1_PIN  29 /* PA29 */
+#define LED2_GPIO HPM_GPIO0
+#define LED2_PORT 0  /* PA端口 */
+#define LED2_PIN  28 /* PA28 */
+
+#define led1_on()                                          \
+    do                                                    \
+    {                                                     \
+        gpio_write_pin(LED1_GPIO, LED1_PORT, LED1_PIN, 1); \
+    } while (0)
+
+#define led1_off()                                         \
+    do                                                    \
+    {                                                     \
+        gpio_write_pin(LED1_GPIO, LED1_PORT, LED1_PIN, 0); \
+    } while (0)
+
+#define led1_inv()                                         \
+    do                                                    \
+    {                                                     \
+        gpio_toggle_pin(LED1_GPIO, LED1_PORT, LED1_PIN);   \
+    } while (0)
+
+#define led2_on()                                      \
+    do                                                \
+    {                                                 \
+        gpio_write_pin(LED2_GPIO, LED2_PORT, LED2_PIN, 1); \
+    } while (0)
+
+#define led2_off()                                     \
+    do                                                \
+    {                                                 \
+        gpio_write_pin(LED2_GPIO, LED2_PORT, LED2_PIN, 0); \
+    } while (0)
+
+#define led2_inv()                                   \
+    do                                              \
+    {                                               \
+        gpio_toggle_pin(LED2_GPIO, LED2_PORT, LED2_PIN); \
+    } while (0)
+
+
+int user_pin_init(void);
 #ifdef __cplusplus
 }
 #endif
