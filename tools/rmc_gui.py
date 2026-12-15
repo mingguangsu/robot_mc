@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 from tkinter import filedialog, messagebox, ttk
 
 import xlsxwriter
+from current_lab import LabPage, run_lab, sample_rate
 from serial.tools import list_ports
 
 from rmc import EpError, TransportError, connect
@@ -57,9 +58,10 @@ EXPORT_COLUMNS = (
     ("故障位", "telemetry.fault", 1.0),
     ("控制板温度 (°C)", "telemetry.mos_temp", 1.0),
     ("电机温度 (°C)", "telemetry.mot_temp", 1.0),
+    ("电机轴转速 (RPM)", "telemetry.velocity_motor", 1 / RAD_PER_RPM),
 )
 FEEDBACK = (
-    "telemetry.velocity", "telemetry.v_setpoint", "telemetry.i_q", "telemetry.i_q_des",
+    "telemetry.velocity", "telemetry.velocity_motor", "telemetry.v_setpoint", "telemetry.i_q", "telemetry.i_q_des",
     "telemetry.i_d", "telemetry.v_bus", "telemetry.fault",
     "telemetry.gate_drive", "telemetry.position", "command.mode",
     "command.p_des", "telemetry.torque", "command.t_ff",
@@ -598,6 +600,10 @@ class LinkWorker(threading.Thread):
         elif action == "disconnect":
             self.disconnect()
         elif not self.device:
+            if action == "lab":
+                self.emit("lab_error", "请先连接设备")
+                self.emit("lab_done", None)
+                return
             raise ValueError("请先连接设备")
         elif action in ("enable", "motion", "outer_tune") and epoch != self.motion_epoch:
             return
@@ -605,6 +611,18 @@ class LinkWorker(threading.Thread):
             raise ValueError("外环整定正在运行")
         elif self.zero_pending and action in ("enable", "motion", "write", "action", "outer_tune"):
             raise ValueError("请等待机械零点设置完成")
+        elif action == "lab_info":
+            self.emit("lab_info", (sample_rate(self), self.read("config.i_bw")))
+        elif action == "lab":
+            try:
+                self.emit("lab_result", run_lab(self, value, epoch))
+            except ValueError as exc:
+                self.emit("lab_error", str(exc))
+            except Exception as exc:
+                self.emit("lab_error", f"测试中断 · {exc}。请核对门极和带宽")
+                raise
+            finally:
+                self.emit("lab_done", None)
         elif action == "outer_tune":
             self.start_outer_tune()
         elif action == "enable":
@@ -851,12 +869,15 @@ class BenchApp:
         self.stop_button.pack(side="right", anchor="s")
         self.buttons.append(self.stop_button)
 
-        tabs = ttk.Notebook(self.root)
+        self.tabs = tabs = ttk.Notebook(self.root)
         tabs.pack(fill="both", expand=True, padx=18, pady=(0, 4))
         control = tk.Frame(tabs, bg=BG)
         params = tk.Frame(tabs, bg=BG)
         tabs.add(control, text="运动与监测")
+        lab = tk.Frame(tabs, bg=BG)
+        tabs.add(lab, text="电流环调试")
         tabs.add(params, text="参数与标定")
+        self.lab = LabPage(lab, self)
         self.build_control(control)
         self.build_parameters(params)
 
@@ -881,7 +902,7 @@ class BenchApp:
         tiles.pack(fill="x", pady=(0, 12))
         self.metrics = {}
         readouts = (
-            ("speed", "转速 RPM", CYAN), ("position", "当前位置 °", CYAN),
+            ("speed", "输出轴 RPM", CYAN), ("motor_speed", "电机轴 RPM", CYAN), ("position", "当前位置 °", CYAN),
             ("torque", "估算转矩 N·m", INK), ("iq", "Iq / A", CYAN),
             ("id", "Id / A", BLUE), ("bus", "母线电压 V", INK),
             *((path, f"{title} °C", INK) for path, title in TEMPERATURE_METRICS),
@@ -1208,6 +1229,10 @@ class BenchApp:
         if names:
             self.worker.post("read_all", names)
 
+    def lab_lock(self, busy):
+        for tab in (0, 2):
+            self.tabs.tab(tab, state="disabled" if busy else "normal")
+
     def set_buttons(self, connected):
         for button in self.buttons:
             button.configure(state="normal" if connected else "disabled")
@@ -1327,6 +1352,9 @@ class BenchApp:
 
     def apply_connection(self, eps):
         self.connected = eps is not None
+        if not self.connected and self.lab.busy:
+            self.lab.event("lab_done", None)
+        self.lab.connection(eps)
         self.connect_button.configure(text="断开" if self.connected else "连接", state="normal")
         self.set_buttons(self.connected)
         self.tune_supported = OUTER_TUNE_ENDPOINTS.issubset(ep["name"] for ep in eps or ())
@@ -1382,6 +1410,11 @@ class BenchApp:
         torque = data.get("telemetry.torque")
         self.metrics["torque"].set(f"{torque:+.2f}" if torque is not None and math.isfinite(torque) else "—")
         speed = data.get("telemetry.velocity")
+        motor_speed = data.get("telemetry.velocity_motor")
+        motor_rpm = None
+        if motor_speed is not None and math.isfinite(motor_speed):
+            motor_rpm = motor_speed / RAD_PER_RPM
+        self.metrics["motor_speed"].set(f"{motor_rpm:+.1f}" if motor_rpm is not None else "—")
         iq = data.get("telemetry.i_q")
         id_current = data.get("telemetry.i_d")
         for key, value, fmt in (("speed", None if speed is None else speed / RAD_PER_RPM, "{:+.1f}"),
@@ -1405,6 +1438,8 @@ class BenchApp:
         points = (data.get(actual_path), data.get(target_path), iq, id_current)
         values = tuple(value * multiplier if value is not None and math.isfinite(value) else None
                        for value, multiplier in zip(points, (factor, factor, 1.0, 1.0)))
+        if self.plot_mode == MODES[0]:
+            values += (motor_rpm,)
         now = time.monotonic()
         self.record_sample(now, data)
         if any(value is not None for value in values) and now - self.last_plot >= 0.045:
@@ -1421,12 +1456,13 @@ class BenchApp:
         now = self.history[-1][0] if self.history else 0.0
         rows = [row for row in self.history if now - row[0] <= 8.0]
         title, _, _, _, actual_label, target_label = MOTION_PLOTS[self.plot_mode]
-        for section, title, columns in (
-            (0, title, ((1, CYAN, actual_label), (2, BLUE, target_label))),
-            (1, "双轴电流（A）", ((3, CYAN, "Iq"), (4, BLUE, "Id"))),
-        ):
+        plots = [(title, ((1, CYAN, actual_label), (2, BLUE, target_label)))]
+        if self.plot_mode == MODES[0]:
+            plots.append(("电机轴转速（RPM）", ((5, CYAN, "实测"),)))
+        plots.append(("双轴电流（A）", ((3, CYAN, "Iq"), (4, BLUE, "Id"))))
+        box_height = height / len(plots)
+        for section, (title, columns) in enumerate(plots):
             x0, x1 = 72, width - 17
-            box_height = height / 2
             y0, y1 = section * box_height + 36, (section + 1) * box_height - 24
             if y1 <= y0:
                 continue
@@ -1434,14 +1470,16 @@ class BenchApp:
                           font=(UI_FONT, 10, "bold"))
             if width >= 310:
                 for offset, (_, color, label) in enumerate(columns):
-                    x = x1 - 115 + 60 * offset
+                    x = x1 - 55 - 60 * (len(columns) - 1 - offset)
                     c.create_line(x, y0 - 19, x + 15, y0 - 19, fill=color, width=2,
                                   dash=(4, 3) if offset else ())
                     c.create_text(x + 19, y0 - 19, anchor="w", text=label, fill=MUTED,
                                   font=(UI_FONT, 9))
             values = [row[i] for row in rows for i, _, _ in columns if row[i] is not None]
             position_plot = section == 0 and self.plot_mode == MODES[1]
-            midpoint = (min(values) + max(values)) / 2 if position_plot and values else 0.0
+            motor_plot = section == 1 and self.plot_mode == MODES[0]
+            auto_center = position_plot or motor_plot
+            midpoint = (min(values) + max(values)) / 2 if auto_center and values else 0.0
             peak = max((abs(value - midpoint) for value in values), default=0.0)
             scale = max(0.5 if position_plot else 1.0, peak * 1.10)
             plot_background = c.create_rectangle(x0, y0, x1, y1, fill=BG, outline="")
@@ -1487,6 +1525,8 @@ class BenchApp:
                 break
             if event == "connection":
                 self.apply_connection(value)
+            elif event.startswith("lab_"):
+                self.lab.event(event, value)
             elif event == "message":
                 self.status.set(value)
                 self.connect_button.configure(state="normal")
@@ -1501,6 +1541,8 @@ class BenchApp:
                 self.status.set(value)
             elif event == "parameter":
                 name, data = value
+                if name == "config.i_bw" and self.lab.supported:
+                    self.lab.event("lab_info", (self.lab.fs, data))
                 if name == POSITION_GAIN and isinstance(data, (int, float)):
                     self.position_gain_readout.set(f"位置环 P · 当前 {data:.6g}")
                     self.position_gain_input.set(f"{data:.6g}")

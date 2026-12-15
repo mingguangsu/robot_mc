@@ -37,6 +37,22 @@ define block rtthread_VSymTab                                { section VSymTab }
 define block rtthread_rti_fn with alphabetical order         { section .rti_fn* };
 define block rtthread_RTMSymTab                              { section RTMSymTab };
 
+/* PWM control path. Keep the vector block first and copy hot code at startup. */
+define block motor_control {
+    section .text.AdcFocIsr, section .text.motor_watchdog_feed,
+    section .text.motor_adc_*, section .text.analog_sample, section .text.check_faults,
+    section .text.motor_encoder_read, section .text.ps_finish_sample,
+    section .text.ps_update_*, section .text.vel_fit_step*, section .text.ml_ls_*,
+    section .text.run_fsm, section .text.motion_control, section .text.motion_dither,
+    section .text.update_pos_fault_suggest, section .text.torque_control,
+    section .text.cogging_apply, section .text.mtpa_apply, section .text.mtpa_iq_scale,
+    section .text.field_weaken, section .text.scope_apply, section .text.scope_capture,
+    section .text.commutate, section .text.dq0, section .text.abc,
+    section .text.sincos_lut, section .text.svm, section .text.set_dtc,
+    section .text.motor_pwm_*, section .text.pwm_duty_set*,
+    section .text.can_proto_tick, section .text.can_rx_fetch, section .text.can_proto_rx
+};
+
 /* Symbols */
 define exported symbol __nor_cfg_option_load_addr__ = start of region NOR_CFG_OPTION;
 define exported symbol __boot_header_load_addr__ = start of region BOOT_HEADER;
@@ -79,7 +95,7 @@ initialize by copy with packing=auto        { section .fast, section .fast.*, se
 
 initialize by calling __SEGGER_init_heap    { block heap  };                                        // Init the heap if there is one
 initialize by calling __SEGGER_init_ctors   { block ctors };                                        // Call constructors for global objects which need to be constructed before reaching main (if any). Make sure this is done after setting up heap.
-initialize by copy                          { block vectors, block vectors_s };
+initialize by copy                          { block vectors, block vectors_s, block motor_control };
 
 /* Placement */
 place in NOR_CFG_OPTION                     { section .nor_cfg_option };
@@ -109,7 +125,7 @@ define access readonly { section .gcc_except_table, section .gcc_except_table.* 
 define access readonly { section .eh_frame, section .eh_frame.* };
 define access readonly { section .sdata.DW.* };
 
-place in ILM                              { section .fast, section .fast.*, section .text.*nx* };                       // "ramfunc" section
+place in ILM                              { block motor_control, section .fast, section .fast.*, section .text.*nx* };                       // "ramfunc" section
 place in AXI_SRAM                         { block framebuffer };
 place in AXI_SRAM                         {
                                             block tls,                                            // Thread-local-storage block
