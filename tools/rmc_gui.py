@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 from tkinter import filedialog, messagebox, ttk
 
 import xlsxwriter
+from encoder_lab import EncoderPage, capture_encoder
 from current_lab import LabPage, run_lab, sample_rate
 from serial.tools import list_ports
 
@@ -599,6 +600,16 @@ class LinkWorker(threading.Thread):
             self.attach(value)
         elif action == "disconnect":
             self.disconnect()
+        elif action == "encoder":
+            try:
+                self.emit("encoder_result", capture_encoder(self, value, epoch))
+            except ValueError as exc:
+                self.emit("encoder_error", str(exc)+(" · 速度环仍在运行" if self.motion else ""))
+            except Exception as exc:
+                self.emit("encoder_error", f"通讯或采集失败 · {exc}")
+                raise
+            finally:
+                self.emit("encoder_done", None)
         elif not self.device:
             if action == "lab":
                 self.emit("lab_error", "请先连接设备")
@@ -876,7 +887,10 @@ class BenchApp:
         tabs.add(control, text="运动与监测")
         lab = tk.Frame(tabs, bg=BG)
         tabs.add(lab, text="电流环调试")
+        encoder = tk.Frame(tabs, bg=BG)
+        tabs.add(encoder, text="编码器分析")
         tabs.add(params, text="参数与标定")
+        self.encoder = EncoderPage(encoder, self)
         self.lab = LabPage(lab, self)
         self.build_control(control)
         self.build_parameters(params)
@@ -1229,8 +1243,10 @@ class BenchApp:
         if names:
             self.worker.post("read_all", names)
 
-    def lab_lock(self, busy):
-        for tab in (0, 2):
+    def lab_lock(self, busy, active=1):
+        for tab in self.tabs.tabs():
+            if self.tabs.index(tab)==active:
+                continue
             self.tabs.tab(tab, state="disabled" if busy else "normal")
 
     def set_buttons(self, connected):
@@ -1355,6 +1371,7 @@ class BenchApp:
         if not self.connected and self.lab.busy:
             self.lab.event("lab_done", None)
         self.lab.connection(eps)
+        self.encoder.connection(eps)
         self.connect_button.configure(text="断开" if self.connected else "连接", state="normal")
         self.set_buttons(self.connected)
         self.tune_supported = OUTER_TUNE_ENDPOINTS.issubset(ep["name"] for ep in eps or ())
@@ -1525,6 +1542,8 @@ class BenchApp:
                 break
             if event == "connection":
                 self.apply_connection(value)
+            elif event.startswith("encoder_"):
+                self.encoder.event(event, value)
             elif event.startswith("lab_"):
                 self.lab.event(event, value)
             elif event == "message":

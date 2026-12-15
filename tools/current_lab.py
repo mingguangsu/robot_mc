@@ -34,7 +34,7 @@ def uart_port(device):
     return getattr(getattr(getattr(device, "link", None), "io", None), "ser", None)
 
 
-def dump_step(device, port, scale):
+def dump_scope(device, port):
     # Read only after idle. No endpoint requests until END (same UART).
     device.call("action.scope_dump")
     deadline = time.monotonic()+max(3, 2*17000*10/port.baudrate)
@@ -48,19 +48,24 @@ def dump_step(device, port, scale):
                 continue
             header = list(map(int,line.split()[1:]))
             if len(header)!=4 or header[:2]!=[1024,4] or not 0<header[2]<1024 or header[3]<=0:
-                raise ValueError("阶跃波形表头无效")
+                raise ValueError("采集波形表头无效")
             continue
         if line==b"END":
             if len(rows)!=1024:
                 break
-            return header[3],rows
+            return header,rows
         if len(line)!=128 or len(rows)>=1024:
             break
-        for a,b,c,d in struct.iter_unpack(">hhhh",bytes.fromhex(line.decode("ascii"))):
-            if any(x in (-32768,32767) for x in (a,b,c,d)):
-                raise ValueError("阶跃数据超出量程")
-            rows.append(((len(rows)-header[2])*1000/header[3],a/1000,b/1000,c*scale/256,d/4096))
+        rows.extend(struct.iter_unpack(">hhhh",bytes.fromhex(line.decode("ascii"))))
     raise ValueError("UART 波形不完整")
+
+
+def dump_step(device, port, scale):
+    header, raw = dump_scope(device, port)
+    if any(x in (-32768,32767) for row in raw for x in row):
+        raise ValueError("阶跃数据超出量程")
+    return header[3], [((i-header[2])*1000/header[3],a/1000,b/1000,c*scale/256,d/4096)
+                       for i,(a,b,c,d) in enumerate(raw)]
 
 
 def cutoff(angle,clip):
