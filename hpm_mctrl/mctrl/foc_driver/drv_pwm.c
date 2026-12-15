@@ -55,7 +55,7 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
     pwmv2_shadow_register_unlock(ptr);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(0), PWM_RELOAD, 0, false);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(16), 1, 0, false);
-    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 1500, 0, false);  // 延迟采样设置
+    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 800, 0, false);  // FOC IRQ 799 PWM ticks after CMP16 triggers ADC and SPI.
     pwmv2_shadow_register_lock(ptr);
 
     pwmv2_counter_select_data_offset_from_shadow_value(BOARD_PMSM0PWM, pwm_counter_0, PWMV2_SHADOW_INDEX(0));
@@ -211,6 +211,7 @@ void pmsm_pwm_init(void)
 
 #include "drv_adc.h"
 void AdcFocIsr(void);
+uint32_t adc_error;
 SDK_DECLARE_EXT_ISR_M(BOARD_PMSM0APP_PWM_IRQ, isr_current_loop)
 void isr_current_loop(void)
 {
@@ -222,6 +223,10 @@ void isr_current_loop(void)
         if (motor_adc_pair_ready())
         {
             AdcFocIsr();
+        }
+        else
+        {
+            adc_error++;
         }
         pwmv2_clear_cmp_irq_status(BOARD_PMSM0PWM, status);
     }

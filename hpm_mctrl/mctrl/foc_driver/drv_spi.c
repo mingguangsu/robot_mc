@@ -13,7 +13,7 @@
 
 
 #define MT_SPI                          HPM_SPI0
-#define MT_SPI_SCLK_FREQ                (10000000UL)
+#define MT_SPI_SCLK_FREQ                (16000000UL)
 #define MT_SPI_DMA                      BOARD_APP_HDMA
 #define MT6835_READ_CMD                 (0x30U)
 #define MT6835_ANGLE_ADDR               (0x03U)
@@ -50,7 +50,7 @@ int spi_dma_read_init(SPI_Type *ptr)
     spi_format_config_t format_config = {0};
     spi_control_config_t control_config = {0};
     hpm_stat_t stat;
-    uint32_t spi_clcok;
+    const clock_name_t spi_clock = (ptr == HPM_SPI0) ? clock_spi0 : clock_spi1;
     uint32_t spi_tx_trans_count, spi_rx_trans_count;
     uint32_t init_addr = MT6835_ANGLE_ADDR;
     
@@ -58,12 +58,18 @@ int spi_dma_read_init(SPI_Type *ptr)
     {
         enc_spi_buff[i] = 0;
     } 
-    spi_clcok = board_init_spi_clock(ptr);
+    /* Only change the encoder SPI clock nodes. PLL1_CLK0 / 5 = 160 MHz,
+     * then the SPI master divides by 10 for a 16 MHz SCLK. */
+    (void)board_init_spi_clock(ptr);
+    stat = clock_set_source_divider(spi_clock, clk_src_pll1_clk0, 5U);
+    DRV_SPI_ASSERT(stat == status_success);
+    const uint32_t spi_src_hz = clock_get_frequency(spi_clock);
+    DRV_SPI_ASSERT(spi_src_hz == 160000000UL);
     
     /* set SPI sclk frequency for master */
     spi_master_get_default_timing_config(&timing_config);
     timing_config.master_config.cs2sclk = spi_cs2sclk_half_sclk_4;
-    timing_config.master_config.clk_src_freq_in_hz = spi_clcok;
+    timing_config.master_config.clk_src_freq_in_hz = spi_src_hz;
     timing_config.master_config.sclk_freq_in_hz = MT_SPI_SCLK_FREQ;
     if (status_success != spi_master_timing_init(ptr, &timing_config))
     {
