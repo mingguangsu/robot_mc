@@ -62,6 +62,7 @@ void myprintf(const char *fmt, ...)
 
 void AdcFocIsr(void)
 {
+    led1_on();
     ISR_TIMING_BEGIN();
     motor_watchdog_feed();
     analog_sample(&controller);
@@ -88,6 +89,7 @@ void AdcFocIsr(void)
     ISR_TIMING_MARK(ISR_SEG_CAN);
     ISR_TIMING_END();
     controller.loop_count++;
+    led1_off();
 }
 
 int main(void)

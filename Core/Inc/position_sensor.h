@@ -23,7 +23,7 @@
  *     4 kHz），块内求和本身就压掉 √10 的量化噪声；
  *   - 对最近 m 个块做直线拟合，斜率 = 速度；m 随速度自适应（4 kHz 下最长
  *     VEL_BLK_MAX 块 = 128 ms）。 */
-#define VEL_BLK_DECIM	10
+#define VEL_BLK_DECIM	5
 #define VEL_BLK_MAX		1024
 
 typedef struct{
