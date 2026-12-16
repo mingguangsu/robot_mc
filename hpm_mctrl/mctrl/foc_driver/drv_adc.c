@@ -56,7 +56,7 @@ void adc_cfg_init(ADC16_Type *ptr, uint8_t channel, uint32_t sample_cycle)
     cfg.module = ADCX_MODULE_ADC16;
     hpm_adc_init_default_config(&cfg);
 
-    cfg.config.adc16.res = adc16_res_16_bits;
+    cfg.config.adc16.res = adc16_res_12_bits;
     cfg.config.adc16.conv_mode = adc16_conv_mode_preemption;
     cfg.config.adc16.adc_clk_div = adc16_clock_divider_4;
     cfg.config.adc16.sel_sync_ahb = true;
@@ -233,7 +233,7 @@ int16_t get_temp_motor(void)
 
     return 0;
 }
-/* Keep the control core's 12-bit ADC units; the HPM conversion is left aligned. */
+/* HPM ADC16 keeps the valid 12 bits in bits [15:4] of the DMA result. */
 void motor_adc_read(int *u, int *v, int *vbus, uint16_t aux[3])
 {
     *u = ((uint16_t)adc_buff[0][0]) >> 4;

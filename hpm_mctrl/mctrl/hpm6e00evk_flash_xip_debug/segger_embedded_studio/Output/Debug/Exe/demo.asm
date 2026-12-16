@@ -31032,8 +31032,8 @@ void adc_cfg_init(ADC16_Type *ptr, uint8_t channel, uint32_t sample_cycle)
 80018950 <.LBE58>:
     hpm_adc_init_default_config(&cfg);
 
-    cfg.config.adc16.res = adc16_res_16_bits;
-80018950:	31500713          	li	a4,789
+    cfg.config.adc16.res = adc16_res_12_bits;
+80018950:	30e00713          	li	a4,782
 80018954:	00e11823          	sh	a4,16(sp)
 
 80018958 <.LBB59>:
@@ -57002,7 +57002,7 @@ int user_pin_init(void)
 8002229c:	f4040737          	lui	a4,0xf4040
 800222a0:	24072023          	sw	zero,576(a4) # f4040240 <__AHB_SRAM_segment_end__+0x3e38240>
 
-800222a4 <.LBB12>:
+800222a4 <.LBB16>:
  * @param port Port index
  * @param pin Pin index
  */
@@ -57013,22 +57013,22 @@ static inline void gpio_set_pin_output(GPIO_Type *ptr, uint32_t port, uint8_t pi
 800222a8:	10000693          	li	a3,256
 800222ac:	20d7a223          	sw	a3,516(a5) # f00d0204 <__FLASH_segment_end__+0x6fcd4204>
 
-800222b0 <.LBE12>:
+800222b0 <.LBE16>:
     gpio_set_pin_output(CAL0_GPIO, CAL0_PORT, CAL0_PIN);
 
     /* LED1: PA29 */
     HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
 800222b0:	0e072423          	sw	zero,232(a4)
 
-800222b4 <.LBB14>:
+800222b4 <.LBB18>:
 800222b4:	200006b7          	lui	a3,0x20000
 800222b8:	20d7a223          	sw	a3,516(a5)
 
-800222bc <.LBB16>:
+800222bc <.LBB20>:
         ptr->DO[port].CLEAR = 1 << pin;
 800222bc:	10d7a423          	sw	a3,264(a5)
 
-800222c0 <.LBE16>:
+800222c0 <.LBE20>:
     gpio_set_pin_output(LED1_GPIO, LED1_PORT, LED1_PIN);
     led1_off();
 
@@ -57036,16 +57036,16 @@ static inline void gpio_set_pin_output(GPIO_Type *ptr, uint32_t port, uint8_t pi
     HPM_IOC->PAD[IOC_PAD_PA28].FUNC_CTL = IOC_PA28_FUNC_CTL_GPIO_A_28;
 800222c0:	0e072023          	sw	zero,224(a4)
 
-800222c4 <.LBB18>:
+800222c4 <.LBB22>:
     ptr->OE[port].SET = 1 << pin;
 800222c4:	10000737          	lui	a4,0x10000
 800222c8:	20e7a223          	sw	a4,516(a5)
 
-800222cc <.LBB20>:
+800222cc <.LBB24>:
         ptr->DO[port].CLEAR = 1 << pin;
 800222cc:	10e7a423          	sw	a4,264(a5)
 
-800222d0 <.LBE20>:
+800222d0 <.LBE24>:
     gpio_set_pin_output(LED2_GPIO, LED2_PORT, LED2_PIN);
     led2_off();
     return ret;

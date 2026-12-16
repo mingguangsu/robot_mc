@@ -19,3 +19,13 @@ int user_pin_init(void)
     led2_off();
     return ret;
 }
+
+void set_cal_enable(void)
+{
+    gpio_write_pin(CAL0_GPIO, CAL0_PORT, CAL0_PIN, 1);
+}
+
+void set_cal_disable(void)
+{
+    gpio_write_pin(CAL0_GPIO, CAL0_PORT, CAL0_PIN, 0);
+}
