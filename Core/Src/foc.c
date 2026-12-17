@@ -43,20 +43,21 @@ void set_dtc(ControllerStruct *controller){
     }
     motor_pwm_write(dtc_u, dtc_v, dtc_w);
 
+	/* N32 原注释，HPM 的窗口方向见下方。 */
 	/* 下一拍 analog_sample() 要不要扫低边窗口：窗口 = AR*dtc（见
 	 * phase_current_law.h），判据 dtc < I_SAMPLE_MIN_LOW_FRAC 与
 	 * pcl_worst_phase() 的 tick 比较等价，所以在这里按刚写下的三个占空比一次
 	 * 算清，中断里就省掉 4 次外设读 + 4 次比较。
 	 * 放在 set_dtc() 里而不是 commutate() 里：开环（标定）和 zero_current() 也
 	 * 直接调这个函数，写在这些路径上的占空比同样可能把某一相压到底部。 */
-	controller->pcl_check_needed =
-			(fminf3(controller->dtc_u, controller->dtc_v, controller->dtc_w)
-			 < I_SAMPLE_MIN_LOW_FRAC);
+	/* HPM 在重载点触发，物理占空比越大，距下一次开关沿越近。 */
+    controller->pcl_check_needed =
+        fmaxf3(dtc_u, dtc_v, dtc_w) >= 1.0f - I_SAMPLE_MIN_LOW_FRAC;
 }
 
 void analog_sample (ControllerStruct *controller){
 	motor_adc_read(&controller->adc_a_raw, &controller->adc_b_raw,
-                   &controller->adc_vbus_raw, adc_measurements_);
+                   &controller->adc_c_raw, &controller->adc_vbus_raw, adc_measurements_);
     controller->v_bus = (float)controller->adc_vbus_raw*V_SCALE;
 	/* Filtered here rather than in commutate() so it tracks in every state.
 	 * It used to be updated only while commutating, which left it stuck at its
@@ -69,11 +70,33 @@ void analog_sample (ControllerStruct *controller){
 
 	controller->i_a = controller->i_scale*(float)(controller->adc_a_raw - controller->adc_a_offset);
 	controller->i_b = controller->i_scale*(float)(controller->adc_b_raw - controller->adc_b_offset);
-	/* HPM measures U and V. Reconstruct W before the calibrated phase swap. */
-    controller->i_c = -controller->i_a - controller->i_b;
-    controller->i_recon = 2; /* W reconstructed from U and V */
-    if(controller->i_recon_count != UINT32_MAX){controller->i_recon_count++;}
-    if(PHASE_ORDER){
+	controller->i_c = controller->i_scale*(float)(controller->adc_c_raw - controller->adc_c_offset);
+
+	/* N32 原注释。HPM 用 CMP0/4/8 读取物理 U/V/W 的半窗口，见 motor_pwm_worst_phase()。 */
+	/* ---- 低边采样窗口太短的那一相：用另外两相按 KCL 重建（见 phase_current_law.h）----
+	 * 采样点固定在 PWM 峰值，低边导通窗口 = AR - CCR（PWM1 低边是 CHx 的互补，
+	 * 只在 CNT > CCR 时导通）；本机 INVERT_DTC = 1 时 CCR = AR*(1-dtc)，所以窗口
+	 * ∝ dtc ——**duty 最小的那一相**（min-max 注入把它钉在母线正端，低边分流几乎
+	 * 不导通）读数最不可信，而三相瞬时电流之和恒为零，所以它能由另外两相补回来。
+	 * 三个阶段：
+	 *   1) 读本拍生效的比较值（上一拍 set_dtc() 写入、本次 UEV 刚装入，本拍的
+	 *      set_dtc() 还没执行）；
+	 *   2) 三相窗口都够就什么都不做（唯一的常见路径：3 次比较 + 一次分支）；
+	 *   3) 否则重建窗口最小的那一相（= CCR 最大的那一相）。
+	 * 这里在 PHASE_ORDER 交换**之前**做，用的是物理对应（i_a ↔ 桥臂 1/CCDAT1、
+	 * i_b ↔ 桥臂 2、i_c ↔ 桥臂 3），所以不用判断 PHASE_ORDER；阈值 i_min_low_ticks
+	 * 在 init_controller_params() 里按 AR 换算过一次。 */
+	int i_recon = PCL_NONE;
+	if(controller->gate_drive_enabled && controller->pcl_check_needed){
+		i_recon = motor_pwm_worst_phase(controller->i_min_low_ticks);
+		if(i_recon != PCL_NONE){
+			pcl_reconstruct(&controller->i_a, &controller->i_b, &controller->i_c, i_recon);
+			if(controller->i_recon_count != 0xFFFFFFFFu){ controller->i_recon_count++; }
+		}
+	}
+	controller->i_recon = (uint8_t)i_recon;	/* PCL_NONE(-1) 存成 0xFF */
+
+	if(PHASE_ORDER){
 		float i_a = controller->i_a;
 		controller->i_a = controller->i_b;
 		controller->i_b = i_a;
@@ -201,9 +224,11 @@ void init_controller_params(ControllerStruct *controller){
     controller->i_q_peak = I_MAX;
     /* 低边采样窗口阈值（analog_sample / phase_current_law.h）：AR 运行期不变，
      * 所以在这里换算一次，40 kHz 中断里只剩一次比较。必须在 MX_TIM1_Init() 之后 */
-    controller->i_min_low_ticks = (uint32_t)(I_SAMPLE_MIN_LOW_FRAC*(float)motor_pwm_period() + 0.5f);
+    /* N32 原注释。HPM 在 pmsm_pwm_init() 后按 PWM 半周期换算。 */
+    controller->i_min_low_ticks = (uint32_t)(I_SAMPLE_MIN_LOW_FRAC*(float)(motor_pwm_period() >> 1) + 0.5f);
     /* 保守起见先扫一次；commutate() 每拍按实际占空比刷新（见那里的注释） */
     controller->pcl_check_needed = 1;
+    /* N32 原注释。HPM 使用 1 mΩ 相线分流电阻和 20 倍放大器。 */
     /* Fixed on-chip PGA configuration and 5 mOhm shunts; I_MAX does not
      * change the hardware gain or the current conversion coefficient. */
     controller->i_scale = I_SCALE;
@@ -757,8 +782,8 @@ void commutate(ControllerStruct *controller, EncoderStruct *encoder)
        float v_d_ff = 0.0f;	// -controller->dtheta_elec*L_Q*controller->i_q_des/V_PER_CMD;
        float v_q_ff = 0.0f;	//  controller->dtheta_elec*(L_D*controller->i_d_des + controller->flux_linkage)/V_PER_CMD;
 
-       v_d_ff = -controller->dtheta_elec * L_Q * controller->i_q_des / V_PER_CMD;
-       v_q_ff = controller->dtheta_elec * (L_D * controller->i_d_des + controller->flux_linkage) / V_PER_CMD;
+       //v_d_ff = -controller->dtheta_elec * L_Q * controller->i_q_des / V_PER_CMD;
+       //v_q_ff = controller->dtheta_elec * (L_D * controller->i_d_des + controller->flux_linkage) / V_PER_CMD;
 
        controller->v_d = controller->k_d*i_d_error + controller->d_int + v_d_ff;
 

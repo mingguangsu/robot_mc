@@ -46,7 +46,7 @@ volatile IsrTiming isr_timing;
 uint16_t adc_measurements_[3];
 uint32_t _reboot_cookie;
 static volatile unsigned offset_samples;
-static uint32_t offset_sum[2];
+static uint32_t offset_sum[3];
 static volatile bool control_ready;
 
 void motor_watchdog_feed(void) { ewdg_refresh(HPM_EWDG0); }
@@ -69,9 +69,11 @@ void AdcFocIsr(void)
     if (offset_samples < 60000U) {
         offset_sum[0] += controller.adc_a_raw;
         offset_sum[1] += controller.adc_b_raw;
+        offset_sum[2] += controller.adc_c_raw;
         if (++offset_samples == 60000U) {
             controller.adc_a_offset = offset_sum[0] / 60000U;
             controller.adc_b_offset = offset_sum[1] / 60000U;
+            controller.adc_c_offset = offset_sum[2] / 60000U;
         }
         return;
     }

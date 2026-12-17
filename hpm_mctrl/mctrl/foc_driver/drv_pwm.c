@@ -1,4 +1,5 @@
 #include "drv_pwm.h"
+#include "phase_current_law.h"
 #include "hpm_qeiv2_drv.h"
 #include "hpm_gpio_drv.h"
 #include "hpm_pwmv2_drv.h"
@@ -54,8 +55,8 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
 
     pwmv2_shadow_register_unlock(ptr);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(0), PWM_RELOAD, 0, false);
-    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(16), 1, 0, false);
-    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 800, 0, false);  // FOC IRQ 799 PWM ticks after CMP16 triggers ADC and SPI.
+    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(16), 0, 0, false);
+    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 800, 0, false);  // FOC IRQ 800 PWM ticks after CMP16 triggers ADC and SPI.
     pwmv2_shadow_register_lock(ptr);
 
     pwmv2_counter_select_data_offset_from_shadow_value(BOARD_PMSM0PWM, pwm_counter_0, PWMV2_SHADOW_INDEX(0));
@@ -244,6 +245,16 @@ void SetPwmDuty50(void)
 uint32_t motor_pwm_period(void)
 {
     return hpm_pwm_reload;
+}
+
+/* At CMP16 = 0 the first active compare is the distance to the next edge.
+ * CMP_VAL_WORK includes 8 fractional bits. Channels are physical U/V/W. */
+int motor_pwm_worst_phase(uint32_t min_ticks)
+{
+    return pcl_worst_phase(pwmv2_get_cmp_working_status(BOARD_PMSM0PWM, 0) >> 8,
+                           pwmv2_get_cmp_working_status(BOARD_PMSM0PWM, 4) >> 8,
+                           pwmv2_get_cmp_working_status(BOARD_PMSM0PWM, 8) >> 8,
+                           min_ticks);
 }
 
 void motor_pwm_write(float u, float v, float w)

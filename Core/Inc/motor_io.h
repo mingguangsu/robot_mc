@@ -4,7 +4,8 @@
 
 void motor_pwm_write(float u, float v, float w);
 uint32_t motor_pwm_period(void);
-void motor_adc_read(int *u, int *v, int *vbus, uint16_t aux[3]);
+int motor_pwm_worst_phase(uint32_t min_ticks);
+void motor_adc_read(int *u, int *v, int *w, int *vbus, uint16_t aux[3]);
 int motor_encoder_read(unsigned secondary, uint16_t *count);
 unsigned motor_irq_save(void);
 void motor_irq_restore(unsigned state);

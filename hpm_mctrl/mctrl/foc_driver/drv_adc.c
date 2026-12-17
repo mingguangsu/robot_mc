@@ -21,7 +21,7 @@
 
 
 ATTR_PLACE_AT_NONCACHEABLE_WITH_ALIGNMENT(ADC_SOC_DMA_ADDR_ALIGNMENT)
-volatile uint32_t adc_buff[3][BOARD_PMSM0_ADC_SEQ_DMA_SIZE_IN_4BYTES] = {0};  /* adc_buff[0]: ADC0 (U-phase + UDC), adc_buff[1]: ADC1 (V-phase) */
+volatile uint32_t adc_buff[3][BOARD_PMSM0_ADC_SEQ_DMA_SIZE_IN_4BYTES] = {0};  /* ADC2: U, ADC3: V then W */
 
 void init_trigger_mux(uint8_t TRAG_INPUT, uint8_t TRAG_INPUT_FOR_ADC)
 {
@@ -43,7 +43,7 @@ void init_trigger_cfg(ADC16_Type *ptr, uint8_t *channels, uint8_t trig_len)
     for (uint8_t i = 0; i < trig_len; i++)
     {
         pmt_cfg.config.adc16.adc_ch[i] = channels[i];
-        pmt_cfg.config.adc16.inten[i] = true;
+        pmt_cfg.config.adc16.inten[i] = (i + 1U == trig_len); /* Signal only after the last sample. */
     }
     pmt_cfg.adc_base.adc16 = ptr;
     hpm_adc_set_preempt_config(&pmt_cfg);
@@ -141,15 +141,16 @@ void adc_init_udc_temp(uint8_t udc_channel, uint8_t temp_board_channel, uint8_t 
 
 void init_temp_udc_pins(void)
 {
-    HPM_IOC->PAD[IOC_PAD_PF20].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // NTC_Motor ADC0 CH3
-    HPM_IOC->PAD[IOC_PAD_PF21].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // NTC_Board ADC0 CH2
+    HPM_IOC->PAD[IOC_PAD_PF20].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // NTC_Motor ADC2 CH3
+    HPM_IOC->PAD[IOC_PAD_PF21].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // NTC_Board ADC2 CH2
 
-    HPM_IOC->PAD[IOC_PAD_PF28].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // PHASE_IV  ADC1 CH5
-    HPM_IOC->PAD[IOC_PAD_PF29].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // PHASE_IU  ADC0 CH4
+    HPM_IOC->PAD[IOC_PAD_PF28].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // U
+    HPM_IOC->PAD[IOC_PAD_PF29].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // V
+    HPM_IOC->PAD[IOC_PAD_PF30].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // W
 
-    HPM_IOC->PAD[IOC_PAD_PF31].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // VBUS      ADC0 CH7
+    HPM_IOC->PAD[IOC_PAD_PF31].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // VBUS      ADC2 CH7
 
-    HPM_IOC->PAD[IOC_PAD_PF27].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // 1V65_REF  ADC0 CH0
+    HPM_IOC->PAD[IOC_PAD_PF27].FUNC_CTL = IOC_PAD_FUNC_CTL_ANALOG_MASK; // 1V65_REF  ADC2 CH0
 }
 
 void pmsm_adc_init(void)
@@ -162,19 +163,20 @@ void pmsm_adc_init(void)
     board_init_adc_clock(BOARD_PMSM0_ADC_U_BASE, true);
     board_init_adc_clock(BOARD_PMSM0_ADC_V_BASE, true);
 
-    /* Initialize ADC channels: U-phase current and UDC on ADC0, V-phase current on ADC1 */
+    /* PF28..30 share ADC2/3. Keep U and V simultaneous, then sample W on ADC3. */
     adc_cfg_init(BOARD_PMSM0_ADC_U_BASE, BOARD_PMSM0_ADC_CH_U, 15);
-    // adc_cfg_init(BOARD_PMSM0_ADC_U_BASE, BOARD_APP_ADC16_UDC_CH, 15);
     adc_cfg_init(BOARD_PMSM0_ADC_V_BASE, BOARD_PMSM0_ADC_CH_V, 15);
+    adc16_channel_config_t w_cfg = {0};
+    adc16_get_channel_default_config(&w_cfg);
+    w_cfg.ch = BOARD_PMSM0_ADC_CH_W;
+    w_cfg.sample_cycle = 15;
+    adc16_init_channel(BOARD_PMSM0_ADC_V_BASE, &w_cfg);
 
     init_trigger_mux(HPM_TRGM0_INPUT_SRC_PWM0_TRGO_0, TRGM_TRGOCFG_ADCX_PTRGI0A);
-
-    /* Configure preemption trigger: ADC0 samples U-phase and UDC, ADC1 samples V-phase */
-    uint8_t adc0_channels[2] = {BOARD_PMSM0_ADC_CH_U};
-    uint8_t adc1_channels[1] = {BOARD_PMSM0_ADC_CH_V};
-
-    init_trigger_cfg(BOARD_PMSM0_ADC_U_BASE, adc0_channels, 1);
-    init_trigger_cfg(BOARD_PMSM0_ADC_V_BASE, adc1_channels, 1);
+    uint8_t adc2_channels[] = {BOARD_PMSM0_ADC_CH_U};
+    uint8_t adc3_channels[] = {BOARD_PMSM0_ADC_CH_V, BOARD_PMSM0_ADC_CH_W};
+    init_trigger_cfg(BOARD_PMSM0_ADC_U_BASE, adc2_channels, 1);
+    init_trigger_cfg(BOARD_PMSM0_ADC_V_BASE, adc3_channels, 2);
 
     adc16_set_pmt_queue_enable(BOARD_PMSM0_ADC_U_BASE, BOARD_PMSM0_ADC_TRG, true);
     adc16_set_pmt_queue_enable(BOARD_PMSM0_ADC_V_BASE, BOARD_PMSM0_ADC_TRG, true);
@@ -191,7 +193,7 @@ void pmsm_adc_init(void)
 }
 
 /* CMP17 follows the synchronous CMP16 ADC trigger. Consume completion for
- * both physical shunts before using this period's DMA samples. */
+ * both ADC queues before using this period's DMA samples. */
 bool motor_adc_pair_ready(void)
 {
     uint32_t u = adc16_get_status_flags(BOARD_PMSM0_ADC_U_BASE);
@@ -234,10 +236,11 @@ int16_t get_temp_motor(void)
     return 0;
 }
 /* HPM ADC16 keeps the valid 12 bits in bits [15:4] of the DMA result. */
-void motor_adc_read(int *u, int *v, int *vbus, uint16_t aux[3])
+void motor_adc_read(int *u, int *v, int *w, int *vbus, uint16_t aux[3])
 {
     *u = ((uint16_t)adc_buff[0][0]) >> 4;
     *v = ((uint16_t)adc_buff[1][0]) >> 4;
+    *w = ((uint16_t)adc_buff[1][1]) >> 4;
     *vbus = get_udc() >> 3;
     aux[0] = *vbus;
     aux[1] = get_temp();

@@ -30,12 +30,12 @@ extern "C" {
 #define BOARD_APP_ADC16_CLK_BUS                 (clk_adc_src_ahb0)
 
 #define BOARD_PMSM0_ADC_TRIG_FLAG               adc16_event_trig_complete
-#define BOARD_PMSM0_ADC_CH_U                    (5U)//PF28 U相
-#define BOARD_PMSM0_ADC_CH_V                    (4U)//PF29 V相
+#define BOARD_PMSM0_ADC_CH_U                    (5U) /* PF28, MCU_ADC_1 */
+#define BOARD_PMSM0_ADC_CH_V                    (4U) /* PF29, MCU_ADC_2 */
+#define BOARD_PMSM0_ADC_CH_W                    (6U) /* PF30, MCU_ADC_3 */
 
 #define BOARD_PMSM0_ADC_SEQ_DMA_SIZE_IN_4BYTES  (40U)
 #define BOARD_PMSM0_ADC_TRG                     ADC16_CONFIG_TRG0A
-#define BOARD_PMSM0_ADC_PREEMPT_TRIG_LEN        (1U)
 #define BOARD_PMSM0_PWM_TRIG_CMP_INDEX          (16U)//(8U)
 #define BOARD_PMSM0_PWM_TRIG_CMP_INDEX_CURRENTLOOP          (17U)//(9U)
 #define BOARD_PMSM0_TRIGMUX_IN_NUM              HPM_TRGM0_INPUT_SRC_PWM0_TRGO_0//HPM_TRGM0_INPUT_SRC_PWM1_TRGO_0//HPM_TRGM0_INPUT_SRC_PWM0_CH8REF

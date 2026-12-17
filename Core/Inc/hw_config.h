@@ -18,15 +18,18 @@
 
 /* Other hardware-related constants */
 /* HPM ADC16 samples are reduced to 12-bit counts by motor_adc_read().
- * U and V current offsets are measured at startup and subtracted in foc.c. */
+ * U, V and W current offsets are measured at startup and subtracted in foc.c. */
 #define ADC_VREF                 3.3f
 #define ADC_FULL_SCALE           4096.0f
-#define R_SHUNT                  0.001f    // Low-side phase shunt (ohm)
+#define R_SHUNT                  0.001f    // Inline phase shunt (ohm)
 #define CURRENT_SENSE_GAIN       20.0f     // Amplifier voltage gain (V/V)
 #define VBUS_R_TOP_KOHM          499.0f
 #define VBUS_R_BOTTOM_KOHM       21.0f
 #define I_SCALE                  ((ADC_VREF / ADC_FULL_SCALE) / (R_SHUNT * CURRENT_SENSE_GAIN))
 #define V_SCALE                  ((ADC_VREF / ADC_FULL_SCALE) * ((VBUS_R_TOP_KOHM + VBUS_R_BOTTOM_KOHM) / VBUS_R_BOTTOM_KOHM))
+/* 下列调制、采样窗口和死区注释沿用 N32。HPM 在重载点采样，
+ * 半窗口约为 (1-duty) × PWM 半周期，15% 对应 20 kHz 下的 3.75 µs。
+ * HPM 硬件死区由 drv_pwm.h 的 PWM_DEAD_AREA_TICK 设置。 */
 /* 调制上限（PWM 占空比的上界）。SVPWM 的线性极限（相电压峰值 = v_bus/√3）对应
  * 的占空比跨度是 1.0，这里留 10% 给死区与低边采样窗口，所以取 0.9，而原来的 0.7 等于
  * 白扔 30% 的母线电压（v_max 只有 0.404*v_bus，取 0.9 后是 0.52*v_bus）。
