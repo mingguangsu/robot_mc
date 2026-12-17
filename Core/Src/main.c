@@ -7,6 +7,7 @@
 #include "drv_adc.h"
 #include "drv_pwm.h"
 #include "drv_spi.h"
+#include "drv_vofa.h"
 #include "drv_pin.h"
 #include "structs.h"
 #include "motor_io.h"
@@ -54,10 +55,14 @@ void motor_reset(void) { ppor_sw_reset(HPM_PPOR, 1000); for (;;) {} }
 void fault_shutdown(void) { motor_gate(0); controller.gate_drive_enabled = 0; }
 void myprintf(const char *fmt, ...)
 {
+#if VOFA_ENABLE
+    (void)fmt;
+#else
     va_list ap;
     va_start(ap, fmt);
     vprintf(fmt, ap);
     va_end(ap);
+#endif
 }
 
 void AdcFocIsr(void)
@@ -85,6 +90,12 @@ void AdcFocIsr(void)
     ISR_TIMING_MARK(ISR_SEG_ENC);
     run_fsm(&state);
     ISR_TIMING_MARK(ISR_SEG_FSM);
+#if VOFA_ENABLE
+    /* analog_sample swaps logical A/B. Report physical U, V, W. */
+printdata(controller.i_a,
+          controller.i_b,
+          comm_encoder.angle_singleturn);
+#endif
     can_proto_tick();
     can_frame_t frame;
     for(unsigned i=0; i<2 && can_rx_fetch(&frame); ++i) can_proto_rx(&frame, false);
@@ -97,7 +108,11 @@ void AdcFocIsr(void)
 int main(void)
 {
     board_init();
+#if VOFA_ENABLE
+    debug_init();
+#else
     board_init_console();
+#endif
     user_pin_init();
     config_apply_defaults();
     preference_writer_load(&prefs);
@@ -139,19 +154,26 @@ int main(void)
     isr_timing.reset_req = 1;
     control_ready = true;
     for (;;) {
+#if !VOFA_ENABLE
         if (uart_check_status(BOARD_CONSOLE_UART_BASE, uart_stat_data_ready))
         {
             uint8_t ch = uart_read_byte(BOARD_CONSOLE_UART_BASE);
             if(!endpoint_serial_feed(ch)) update_fsm(&state,ch);
         }
         endpoint_serial_poll();
+#endif
         can_proto_poll();
         run_fsm_slow(&state);
     }
 }
 
 void console_write_raw(const uint8_t *data, uint32_t size){
+#if VOFA_ENABLE
+    (void)data;
+    (void)size;
+#else
     while(size--) uart_send_byte(BOARD_CONSOLE_UART_BASE, *data++);
+#endif
 }
 
 uint64_t board_serial_number(void)

@@ -15,7 +15,7 @@
 #define MT_SPI                          HPM_SPI0
 #define MT_SPI_SCLK_FREQ                (16000000UL)
 #define MT_SPI_DMA                      BOARD_APP_HDMA
-#define MT6835_READ_CMD                 (0x30U)
+#define MT6835_READ_CMD                 (0xA0U) /* Burst read, command + address = 0xA003 */
 #define MT6835_ANGLE_ADDR               (0x03U)
 #define MT_SPI_RX_DMA_REQ               HPM_DMA_SRC_SPI0_RX
 #define MT_SPI_TX_DMA_REQ               HPM_DMA_SRC_SPI0_TX
@@ -26,8 +26,7 @@
 
 
 /* data width definition */
-#define MT_SPI_DATA_LEN_IN_BIT          (24U)
-#define MT_SPI_DATA_LEN_IN_BYTE         (1U)
+#define MT_SPI_DATA_LEN_IN_BIT          (32U) /* ANGLE[20:0], STATUS[2:0], CRC[7:0] */
 #define MT_SPI_DMA_TRANS_DATA_WIDTH     DMA_TRANSFER_WIDTH_WORD
 
 
@@ -224,18 +223,46 @@ void MT6701_enc_init(void)
     dma_enable_channel(BOARD_APP_HDMA, SPI1_RX_DMA_CH);
 }
 
+/* Watch index 0 = SPI0, 1 = SPI1. Only count frames consumed by the caller. */
+volatile uint32_t mt6835_crc_errors[2];
+volatile uint32_t mt6835_dma_errors[2];
+volatile uint32_t mt6835_status_errors[2];
+
+/* CRC-8 over registers 0x003..0x005, MSB first, init 0, polynomial 0x07. */
+static uint8_t mt6835_crc8(uint32_t word)
+{
+    static const uint8_t table[16] = {
+        0x00, 0x07, 0x0e, 0x09, 0x1c, 0x1b, 0x12, 0x15,
+        0x38, 0x3f, 0x36, 0x31, 0x24, 0x23, 0x2a, 0x2d
+    };
+    uint8_t crc = 0;
+    for (int shift = 28; shift >= 8; shift -= 4) {
+        crc = (uint8_t)((crc << 4) ^ table[(crc >> 4) ^ ((word >> shift) & 0xfU)]);
+    }
+    return crc;
+}
+
 int motor_encoder_read(unsigned secondary, uint16_t *count)
 {
+    unsigned index = secondary ? 1U : 0U;
     unsigned channel = secondary ? SPI1_RX_DMA_CH : SPI_TEST_DMA_RX_CH;
     uint32_t status = dma_check_transfer_status(BOARD_APP_HDMA, channel);
-    uint32_t word = enc_spi_buff[secondary ? 1 : 0];
     if (!(status & DMA_CHANNEL_STATUS_TC) ||
-        (status & (DMA_CHANNEL_STATUS_ERROR | DMA_CHANNEL_STATUS_ABORT)) ||
-        (word & 7U)) {
+        (status & (DMA_CHANNEL_STATUS_ERROR | DMA_CHANNEL_STATUS_ABORT))) {
+        mt6835_dma_errors[index]++;
         return 0;
     }
-    /* 21 angle bits above 3 status bits; robot_mc uses a 16-bit turn. */
-    *count = (uint16_t)(word >> 8);
+    uint32_t word = enc_spi_buff[index];
+    if (mt6835_crc8(word) != (uint8_t)word) {
+        mt6835_crc_errors[index]++;
+        return 0;
+    }
+    if ((word >> 8) & 7U) {
+        mt6835_status_errors[index]++;
+        return 0;
+    }
+    /* Keep ANGLE[20:5] for robot_mc's 16-bit turn. */
+    *count = (uint16_t)(word >> 16);
     return 1;
 }
 

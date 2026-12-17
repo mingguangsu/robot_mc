@@ -224,6 +224,7 @@
       <file file_name="../../foc_driver/drv_pin.c" />
       <file file_name="../../foc_driver/drv_pwm.c" />
       <file file_name="../../foc_driver/drv_spi.c" />
+      <file file_name="../../foc_driver/drv_vofa.c" />
     </folder>
     <folder Name="soc">
       <folder Name="HPM6E00">

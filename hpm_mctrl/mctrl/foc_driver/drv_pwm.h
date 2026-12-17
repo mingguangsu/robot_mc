@@ -11,7 +11,7 @@ extern "C" {
 
 #define BOARD_PMSM0PWM			    HPM_PWM0//HPM_PWM1//
 #define BOARD_PMSM0APP_PWM_IRQ		IRQn_PWM0//IRQn_PWM1//
-#define PWM_DEAD_AREA_TICK		    (100)
+#define PWM_DEAD_AREA_TICK		    (20)
 
 #define motor0_clock_hz			    clock_get_frequency(BOARD_STEPPER0_MOTOR_CLOCK_SOURCE)
 
