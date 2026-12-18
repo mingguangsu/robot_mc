@@ -43,6 +43,34 @@ ATTR_PLACE_AT(".fast_ram")              uint32_t spi_cmddata;
 
 
 #include "hpm_pwmv2_drv.h"
+_Static_assert((unsigned)MT6835_AUTOCAL_RANGE <= 7U, "Invalid MT6835 calibration range");
+volatile int mt6835_autocal_readback = -1;
+
+static hpm_stat_t mt6835_reg_transfer(SPI_Type *ptr, bool write, uint8_t *value)
+{
+    spi_control_config_t ctrl = {0};
+    uint8_t cmd = write ? 0x60U : 0x30U;
+    uint32_t addr = MT6835_REG_AUTOCAL;
+    spi_master_get_default_control_config(&ctrl);
+    ctrl.master_config.cmd_enable = true;
+    ctrl.master_config.addr_enable = true;
+    ctrl.common_config.trans_mode = write ? spi_trans_write_only : spi_trans_read_only;
+    board_delay_us(2);
+    return spi_transfer(ptr, &ctrl, &cmd, &addr, write ? value : NULL, write ? 1U : 0U,
+                        write ? NULL : value, write ? 0U : 1U);
+}
+
+static int mt6835_configure_autocal(SPI_Type *ptr)
+{
+    uint8_t reg, check;
+    if (mt6835_reg_transfer(ptr, false, &reg) != status_success) return -2;
+    /* 0x00E[6:4] only. Preserve GPIO_DS and factory bits. */
+    uint8_t target = (reg & ~MT6835_FREQ_MASK) | (MT6835_AUTOCAL_RANGE << 4);
+    if (reg != target && mt6835_reg_transfer(ptr, true, &target) != status_success) return -2;
+    if (mt6835_reg_transfer(ptr, false, &check) != status_success) return -2;
+    return check == target ? (int)((check & MT6835_FREQ_MASK) >> 4) : -3;
+}
+
 int spi_dma_read_init(SPI_Type *ptr)
 {
     spi_timing_config_t timing_config = {0};
@@ -85,6 +113,13 @@ int spi_dma_read_init(SPI_Type *ptr)
     format_config.common_config.mode = spi_master_mode;
     format_config.common_config.cpol = spi_sclk_high_idle;
     format_config.common_config.cpha = spi_sclk_sampling_even_clk_edges;
+    if (ptr == HPM_SPI0) {
+        format_config.common_config.data_len_in_bits = 8U;
+        spi_format_init(ptr, &format_config);
+        board_delay_ms(3);
+        mt6835_autocal_readback = mt6835_configure_autocal(ptr);
+        format_config.common_config.data_len_in_bits = MT_SPI_DATA_LEN_IN_BIT;
+    }
     spi_format_init(ptr, &format_config);
 
     /* set SPI control config for master */
@@ -203,7 +238,7 @@ void SPI1_init_pins(void)
     HPM_IOC->PAD[IOC_PAD_PC11].FUNC_CTL = IOC_PC11_FUNC_CTL_SPI1_CS_0;
 }
 
-void MT6701_enc_init(void)
+void mt6835_enc_init(void)
 {
     SPI0_init_pins();
     SPI1_init_pins();
@@ -268,5 +303,5 @@ int motor_encoder_read(unsigned secondary, uint16_t *count)
 
 void EncSPI_Init(void)
 {
-    MT6701_enc_init();
+    mt6835_enc_init();
 }
