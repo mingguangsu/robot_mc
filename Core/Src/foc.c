@@ -782,8 +782,8 @@ void commutate(ControllerStruct *controller, EncoderStruct *encoder)
        float v_d_ff = 0.0f;	// -controller->dtheta_elec*L_Q*controller->i_q_des/V_PER_CMD;
        float v_q_ff = 0.0f;	//  controller->dtheta_elec*(L_D*controller->i_d_des + controller->flux_linkage)/V_PER_CMD;
 
-       //v_d_ff = -controller->dtheta_elec * L_Q * controller->i_q_des / V_PER_CMD;
-       //v_q_ff = controller->dtheta_elec * (L_D * controller->i_d_des + controller->flux_linkage) / V_PER_CMD;
+       v_d_ff = -controller->dtheta_elec * L_Q * controller->i_q_des / V_PER_CMD;
+       v_q_ff = controller->dtheta_elec * (L_D * controller->i_d_des + controller->flux_linkage) / V_PER_CMD;
 
        controller->v_d = controller->k_d*i_d_error + controller->d_int + v_d_ff;
 

@@ -56,7 +56,7 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
     pwmv2_shadow_register_unlock(ptr);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(0), PWM_RELOAD, 0, false);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(16), 0, 0, false);
-    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 800, 0, false);  // FOC IRQ 800 PWM ticks after CMP16 triggers ADC and SPI.
+    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 400, 0, false);  // FOC IRQ 800 PWM ticks after CMP16 triggers ADC and SPI.
     pwmv2_shadow_register_lock(ptr);
 
     pwmv2_counter_select_data_offset_from_shadow_value(BOARD_PMSM0PWM, pwm_counter_0, PWMV2_SHADOW_INDEX(0));

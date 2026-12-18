@@ -74,7 +74,7 @@
 /* 外环分频上限。速度环最低 40 kHz/100 = 400 Hz，仍远高于速度估计的可用带宽；
  * 再低就只是把相位裕度白白送掉 */
 #define MOTION_PRESCALER_MAX	100
-#define EN_ENC_LINEARIZATION 1				// Enable/disable encoder linearization
+#define EN_ENC_LINEARIZATION 0				// Enable/disable encoder linearization
 #define V_BUS_MAX			60.0f			// max drive voltage - torque command is cut above this (soft limit).
 											// The hard overvoltage / undervoltage limits are configuration
 											// parameters (config.vbus_ov_trip, default 67 V; config.vbus_uv_trip,
