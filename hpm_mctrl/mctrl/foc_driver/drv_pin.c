@@ -1,10 +1,14 @@
 #include "drv_pin.h"
 #include "hpm_gpio_drv.h"
 
+volatile int cal_en = 1;
+
 int user_pin_init(void)
 {
     int ret = 0;
-    // PC08 init
+    /* Preload CAL_EN before enabling PC08, including during ADC zeroing. */
+    gpio_write_pin(CAL0_GPIO, CAL0_PORT, CAL0_PIN, cal_en != 0);
+    HPM_IOC->PAD[IOC_PAD_PC08].PAD_CTL &= ~IOC_PAD_PAD_CTL_OD_MASK;
     HPM_IOC->PAD[IOC_PAD_PC08].FUNC_CTL = IOC_PC08_FUNC_CTL_GPIO_C_08;
     gpio_set_pin_output(CAL0_GPIO, CAL0_PORT, CAL0_PIN);
 

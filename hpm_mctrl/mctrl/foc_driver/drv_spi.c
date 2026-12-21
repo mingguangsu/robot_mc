@@ -44,13 +44,15 @@ ATTR_PLACE_AT(".fast_ram")              uint32_t spi_cmddata;
 
 #include "hpm_pwmv2_drv.h"
 _Static_assert((unsigned)MT6835_AUTOCAL_RANGE <= 7U, "Invalid MT6835 calibration range");
+_Static_assert((unsigned)MT6835_BANDWIDTH <= 7U, "Invalid MT6835 bandwidth");
 volatile int mt6835_autocal_readback = -1;
+volatile int mt6835_bandwidth_readback = -1;
 
-static hpm_stat_t mt6835_reg_transfer(SPI_Type *ptr, bool write, uint8_t *value)
+static hpm_stat_t mt6835_reg_transfer(SPI_Type *ptr, uint8_t reg_addr, bool write, uint8_t *value)
 {
     spi_control_config_t ctrl = {0};
     uint8_t cmd = write ? 0x60U : 0x30U;
-    uint32_t addr = MT6835_REG_AUTOCAL;
+    uint32_t addr = reg_addr;
     spi_master_get_default_control_config(&ctrl);
     ctrl.master_config.cmd_enable = true;
     ctrl.master_config.addr_enable = true;
@@ -60,15 +62,17 @@ static hpm_stat_t mt6835_reg_transfer(SPI_Type *ptr, bool write, uint8_t *value)
                         write ? NULL : value, write ? 0U : 1U);
 }
 
-static int mt6835_configure_autocal(SPI_Type *ptr)
+/* Preserve factory bits and verify the whole register before starting DMA. */
+static int mt6835_configure_field(SPI_Type *ptr, uint8_t addr, uint8_t mask,
+                                  unsigned shift, uint8_t value)
 {
     uint8_t reg, check;
-    if (mt6835_reg_transfer(ptr, false, &reg) != status_success) return -2;
-    /* 0x00E[6:4] only. Preserve GPIO_DS and factory bits. */
-    uint8_t target = (reg & ~MT6835_FREQ_MASK) | (MT6835_AUTOCAL_RANGE << 4);
-    if (reg != target && mt6835_reg_transfer(ptr, true, &target) != status_success) return -2;
-    if (mt6835_reg_transfer(ptr, false, &check) != status_success) return -2;
-    return check == target ? (int)((check & MT6835_FREQ_MASK) >> 4) : -3;
+    if (mt6835_reg_transfer(ptr, addr, false, &reg) != status_success) return -2;
+
+    uint8_t target = (uint8_t)((reg & ~mask) | ((value << shift) & mask));
+    if (reg != target && mt6835_reg_transfer(ptr, addr, true, &target) != status_success) return -2;
+    if (mt6835_reg_transfer(ptr, addr, false, &check) != status_success) return -2;
+    return check == target ? (int)((check & mask) >> shift) : -3;
 }
 
 int spi_dma_read_init(SPI_Type *ptr)
@@ -117,7 +121,10 @@ int spi_dma_read_init(SPI_Type *ptr)
         format_config.common_config.data_len_in_bits = 8U;
         spi_format_init(ptr, &format_config);
         board_delay_ms(3);
-        mt6835_autocal_readback = mt6835_configure_autocal(ptr);
+        mt6835_autocal_readback = mt6835_configure_field(ptr, MT6835_REG_AUTOCAL,
+                                                        MT6835_FREQ_MASK, 4U, MT6835_AUTOCAL_RANGE);
+        mt6835_bandwidth_readback = mt6835_configure_field(ptr, MT6835_REG_BANDWIDTH,
+                                                          MT6835_BW_MASK, 0U, MT6835_BANDWIDTH);
         format_config.common_config.data_len_in_bits = MT_SPI_DATA_LEN_IN_BIT;
     }
     spi_format_init(ptr, &format_config);

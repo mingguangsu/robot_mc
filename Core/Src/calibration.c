@@ -218,6 +218,13 @@ void order_phases(EncoderStruct *encoder, ControllerStruct *controller, CalStruc
     cal->done_ordering = 1;	// Finished checking phase order
 }
 
+/* Express a circular count error on the same branch as the reference error. */
+static int cal_align_error(int error, int reference)
+{
+	int delta = (int)((uint32_t)(error - reference + ENC_CPR/2) & (ENC_CPR - 1));
+	return reference + delta - ENC_CPR/2;
+}
+
 void calibrate_encoder(EncoderStruct *encoder, ControllerStruct *controller, CalStruct * cal, int loop_count){
 	/* Calibrates e-zero and encoder nonliearity */
 
@@ -255,7 +262,10 @@ void calibrate_encoder(EncoderStruct *encoder, ControllerStruct *controller, Cal
 		if(cal->time > cal->next_sample_time){
 			int count_ref = cal->theta_ref * (float)ENC_CPR/(2.0f*PI_F*PPAIRS);
 			int error = encoder->raw - count_ref;//- encoder->raw;
-			cal->error_arr[cal->sample_count] = error + ENC_CPR*(error<0);	// samples are streamed out by the main loop, not printed here
+			/* Keep the entire sweep on one continuous error branch, even
+			 * when the zero offset lies near the encoder rollover. */
+			int reference = cal->sample_count ? cal->error_arr[0] : 0;
+			cal->error_arr[cal->sample_count] = cal_align_error(error, reference);	// samples are streamed out by the main loop, not printed here
 			cal->next_sample_time += 2.0f*PI_F/(W_CAL*SAMPLES_PER_PPAIR);
 			if((cal->sample_count >= PPAIRS*SAMPLES_PER_PPAIR-1) || (cal->sample_count >= N_CAL-1)){	// second check guards the array bound in case PPAIRS is bad
 				return;
@@ -278,9 +288,9 @@ void calibrate_encoder(EncoderStruct *encoder, ControllerStruct *controller, Cal
 		if((cal->time > cal->next_sample_time)&&(cal->sample_count>0)){
 			int count_ref = cal->theta_ref * (float)ENC_CPR/(2.0f*PI_F*PPAIRS);
 			int error = encoder->raw - count_ref;// - encoder->raw;
-			error = error + ENC_CPR*(error<0);
-
-			cal->error_arr[cal->sample_count] = (cal->error_arr[cal->sample_count] + error)/2;
+			int forward_error = cal->error_arr[cal->sample_count];
+			error = cal_align_error(error, forward_error);
+			cal->error_arr[cal->sample_count] = (forward_error + error)/2;
 			cal->sample_count--;
 			cal->next_sample_time += 2.0f*PI_F/(W_CAL*SAMPLES_PER_PPAIR);
 		}
@@ -299,7 +309,10 @@ void calibrate_encoder(EncoderStruct *encoder, ControllerStruct *controller, Cal
 	// Moving average to filter out cogging ripple
 
 	int window = SAMPLES_PER_PPAIR;
-	int lut_offset = (ENC_CPR-cal->error_arr[0])*N_LUT/ENC_CPR;
+	/* count_ref starts at zero; raw starts at error_arr[0]. Map the
+	 * reference-angle bins into the raw encoder coordinate used by ps_finish_sample(). */
+	int lut_offset = ((cal->error_arr[0] & (ENC_CPR - 1))*N_LUT + ENC_CPR/2)/ENC_CPR;
+	lut_offset %= N_LUT;
 	for(int i = 0; i<N_LUT; i++){
 			int moving_avg = 0;
 			for(int j = (-window)/2; j<(window)/2; j++){
@@ -311,9 +324,14 @@ void calibrate_encoder(EncoderStruct *encoder, ControllerStruct *controller, Cal
 			moving_avg = moving_avg/window;
 			int lut_index = lut_offset + i;
 			if(lut_index>(N_LUT-1)){lut_index -= N_LUT;}
-			cal->lut_arr[lut_index] = moving_avg - cal->ezero;	// the finished table is printed by the main loop
+			/* error = raw - reference. The runtime adds this table, so
+			 * store the negative local error; E_ZERO handles the mean. */
+			cal->lut_arr[lut_index] = cal->ezero - moving_avg;	// the finished table is printed by the main loop
 		}
 
+	/* The LUT was calculated using the unwrapped mean. Store E_ZERO
+	 * in the original single-turn range only after the table is complete. */
+	cal->ezero = (int)((uint32_t)cal->ezero & (ENC_CPR - 1));
 	cal->started = 0;
 	cal->done_cal = 1;
 }

@@ -7,18 +7,18 @@ extern "C" {
 #endif
 
 #define CAL0_GPIO HPM_GPIO0
-#define CAL0_PORT 0  
+#define CAL0_PORT GPIO_DO_GPIOC
 #define CAL0_PIN  8
 
 #define CAL1_GPIO HPM_GPIO0
-#define CAL1_PORT 0  
-#define CAL1_PIN  28
+#define CAL1_PORT GPIO_DO_GPIOC  
+#define CAL1_PIN  14
 
 #define LED1_GPIO HPM_GPIO0
-#define LED1_PORT 0  /* PA端口 */
+#define LED1_PORT GPIO_DO_GPIOA  /* PA端口 */
 #define LED1_PIN  29 /* PA29 */
 #define LED2_GPIO HPM_GPIO0
-#define LED2_PORT 0  /* PA端口 */
+#define LED2_PORT GPIO_DO_GPIOA  /* PA端口 */
 #define LED2_PIN  28 /* PA28 */
 
 #define led1_on()                                          \
@@ -58,6 +58,7 @@ extern "C" {
     } while (0)
 
 
+extern volatile int cal_en;
 int user_pin_init(void);
 #ifdef __cplusplus
 }

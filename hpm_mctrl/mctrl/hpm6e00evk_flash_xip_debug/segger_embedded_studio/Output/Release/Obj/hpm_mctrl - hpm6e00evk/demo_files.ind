@@ -38,6 +38,7 @@
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/drv_pin.o"
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/drv_pwm.o"
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/drv_spi.o"
+"Output/Release/Obj/hpm_mctrl - hpm6e00evk/drv_vofa.o"
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/soc/HPM6E00/HPM6E80/boot/hpm_bootheader.c.o"
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/soc/HPM6E00/HPM6E80/toolchains/segger/startup.s.o"
 "Output/Release/Obj/hpm_mctrl - hpm6e00evk/soc/HPM6E00/HPM6E80/toolchains/reset.c.o"
