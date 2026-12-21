@@ -172,7 +172,7 @@ CONFIG_SUMMARIES = {
     "cogging_sweep_ms": "齿槽标定单圈扫描时间",
     "cogging_index": "齿槽补偿表读取索引",
 }
-TRANSPORTS = ("UART", "PCAN")
+TRANSPORTS = ("UART", "PCAN", "CANoe (Vector)")
 IQ_MODE = 3  # GUI selection. The firmware uses impedance mode with zero stiffness and damping.
 MODES = ("速度环", "位置环", "MIT", "电流环")
 PLOT_MODES = {0: MODES[2], 1: MODES[0], 2: MODES[1]}
@@ -335,7 +335,18 @@ class LinkWorker(threading.Thread):
         self.emit("connection", None)
 
     def attach(self, kwargs):
-        self.device = self.opener(timeout=0.25, **kwargs)
+        if kwargs.get("interface") == "vector":
+            import can
+            # Select the global XL hardware channel index for this connection.
+            previous = can.rc.copy()
+            try:
+                can.rc.update(app_name=None, serial=None)
+                self.device = self.opener(timeout=0.25, **kwargs)
+            finally:
+                can.rc.clear()
+                can.rc.update(previous)
+        else:
+            self.device = self.opener(timeout=0.25, **kwargs)
         required = ("telemetry.gate_drive", "telemetry.fault", "telemetry.velocity",
                     "command.mode", "command.v_des", "config.can_timeout",
                     "action.motor_mode", "action.idle_mode")
@@ -851,17 +862,17 @@ class BenchApp:
         backend.pack(side="left", padx=(0, 8))
         ttk.Label(backend, text="通信接口", style="Muted.TLabel").pack(anchor="w")
         selector = ttk.Combobox(backend, textvariable=self.transport, values=TRANSPORTS,
-                                state="readonly", width=10)
+                                state="readonly", width=16)
         selector.pack(pady=(3, 0))
         selector.bind("<<ComboboxSelected>>", self.transport_changed)
         channel_field = tk.Frame(links, bg=PANEL)
         channel_field.pack(side="left", padx=(0, 6))
         ttk.Label(channel_field, text="端口 / 通道", style="Muted.TLabel").pack(anchor="w")
         self.channel_box = ttk.Combobox(channel_field, textvariable=self.channel, width=13,
-                                        postcommand=self.refresh_uart_ports)
+                                        postcommand=self.refresh_channels)
         self.channel_box.pack(pady=(3, 0))
         self.refresh_ports_button = ttk.Button(links, text="刷新串口", style="Compact.TButton",
-                                               command=lambda: self.refresh_uart_ports(report=True))
+                                               command=lambda: self.refresh_channels(report=True))
         self.refresh_ports_button.pack(side="left", anchor="s", padx=(0, 8))
         for label, var, width in (("波特率", self.rate, 10), ("CAN 节点", self.node, 4)):
             field = tk.Frame(links, bg=PANEL)
@@ -1268,19 +1279,49 @@ class BenchApp:
         if report:
             self.status.set(f"找到 {len(ports)} 个串口" if ports else "未检测到串口，可手动输入 COM 口")
 
+    def refresh_channels(self, report=False):
+        mode = self.transport.get()
+        if mode == "UART":
+            self.refresh_uart_ports(report)
+        elif mode == "CANoe (Vector)":
+            try:
+                import can
+                configs = can.detect_available_configs(interfaces=["vector"])
+                physical = [c for c in configs if c.get("serial")]
+                channels = physical or configs
+                indices = tuple(str(c["channel_index"]) for c in channels)
+                self.channel_box.configure(values=indices)
+                if not self.connected and indices and self.channel.get() not in indices:
+                    self.channel.set(indices[0])
+                if report:
+                    if physical:
+                        desc = " / ".join(f'{c["channel_index"]}: SN {c["serial"]}' for c in physical)
+                        self.status.set("Vector 通道 " + desc)
+                    elif configs:
+                        self.status.set("仅检测到 Vector 虚拟通道，请连接实体 CAN 接口")
+                    else:
+                        self.status.set("未检测到 Vector 通道，请检查 XL Driver 和设备")
+            except Exception as exc:
+                self.channel_box.configure(values=())
+                self.status.set(f"Vector 通道扫描失败：{exc}")
+
     def transport_changed(self, _):
         mode = self.transport.get()
         self.node_entry.state(("disabled",) if mode == "UART" else ("!disabled",))
-        if self.refresh_ports_button.instate(("!disabled",)):
+        if mode != "UART" and self.refresh_ports_button.cget("text") == "刷新串口":
             self.uart_port = self.channel.get()
         self.rate.set("115200" if mode == "UART" else "1000000")
         if mode == "UART":
             self.channel.set(self.uart_port)
-            self.refresh_ports_button.configure(state="normal")
+            self.refresh_ports_button.configure(state="normal", text="刷新串口")
             self.refresh_uart_ports()
+        elif mode == "CANoe (Vector)":
+            self.refresh_ports_button.configure(state="normal", text="刷新通道")
+            self.channel.set("0")
+            self.refresh_channels(report=True)
         else:
             self.channel_box.configure(values=())
-            self.refresh_ports_button.configure(state="disabled")
+            self.refresh_ports_button.configure(state="disabled", text="刷新通道")
             self.channel.set("PCAN_USBBUS1")
 
     def toggle_connection(self):
@@ -1295,13 +1336,23 @@ class BenchApp:
             mode = self.transport.get()
             if mode == "UART":
                 kwargs = {"port": channel, "baud": rate}
-            elif mode == "PCAN":
+            elif mode in ("PCAN", "CANoe (Vector)"):
                 node = int(self.node.get())
                 if not 1 <= node <= 127:
                     raise ValueError("CAN 节点号范围为 1–127")
-                kwargs = {"interface": "pcan", "channel": channel, "bitrate": rate, "node_id": node}
+                interface = "pcan" if mode == "PCAN" else "vector"
+                if interface == "vector":
+                    try:
+                        channel_index = int(channel)
+                    except ValueError:
+                        raise ValueError("Vector 通道请输入非负整数索引")
+                    if channel_index < 0:
+                        raise ValueError("Vector 通道请输入非负整数索引")
+                    # rmc treats a falsy channel as unspecified. Keep index 0 as "0".
+                    channel = str(channel_index)
+                kwargs = {"interface": interface, "channel": channel, "bitrate": rate, "node_id": node}
             else:
-                raise ValueError("请选择 UART 或 PCAN")
+                raise ValueError("请选择有效的通信接口")
             self.connect_button.configure(state="disabled")
             self.status.set("正在连接并读取设备描述符…")
             self.worker.post("connect", kwargs)
@@ -1455,8 +1506,10 @@ class BenchApp:
         points = (data.get(actual_path), data.get(target_path), iq, id_current)
         values = tuple(value * multiplier if value is not None and math.isfinite(value) else None
                        for value, multiplier in zip(points, (factor, factor, 1.0, 1.0)))
-        if self.plot_mode == MODES[0]:
-            values += (motor_rpm,)
+        bus_voltage = data.get("telemetry.v_bus")
+        if bus_voltage is not None and not math.isfinite(bus_voltage):
+            bus_voltage = None
+        values += (motor_rpm if self.plot_mode == MODES[0] else None, bus_voltage)
         now = time.monotonic()
         self.record_sample(now, data)
         if any(value is not None for value in values) and now - self.last_plot >= 0.045:
@@ -1477,6 +1530,7 @@ class BenchApp:
         if self.plot_mode == MODES[0]:
             plots.append(("电机轴转速（RPM）", ((5, CYAN, "实测"),)))
         plots.append(("双轴电流（A）", ((3, CYAN, "Iq"), (4, BLUE, "Id"))))
+        plots.append(("母线电压（V）", ((6, CYAN, "实测"),)))
         box_height = height / len(plots)
         for section, (title, columns) in enumerate(plots):
             x0, x1 = 72, width - 17
@@ -1495,10 +1549,11 @@ class BenchApp:
             values = [row[i] for row in rows for i, _, _ in columns if row[i] is not None]
             position_plot = section == 0 and self.plot_mode == MODES[1]
             motor_plot = section == 1 and self.plot_mode == MODES[0]
-            auto_center = position_plot or motor_plot
+            voltage_plot = section == len(plots) - 1
+            auto_center = position_plot or motor_plot or voltage_plot
             midpoint = (min(values) + max(values)) / 2 if auto_center and values else 0.0
             peak = max((abs(value - midpoint) for value in values), default=0.0)
-            scale = max(0.5 if position_plot else 1.0, peak * 1.10)
+            scale = max(0.5 if position_plot or voltage_plot else 1.0, peak * 1.10)
             plot_background = c.create_rectangle(x0, y0, x1, y1, fill=BG, outline="")
             mid_y = (y0 + y1) / 2
             for seconds in (8, 6, 4, 2, 0):
