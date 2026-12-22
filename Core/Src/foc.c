@@ -801,7 +801,7 @@ void commutate(ControllerStruct *controller, EncoderStruct *encoder)
 
        limit_norm(&controller->v_d, &controller->v_q, controller->v_max);
 
-       abc(controller->theta_elec + 1.5f*DT*controller->dtheta_elec, controller->v_d, controller->v_q, &controller->v_u, &controller->v_v, &controller->v_w); //inverse dq0 transform on voltages
+       abc(controller->theta_elec + 1.7f*DT*controller->dtheta_elec, controller->v_d, controller->v_q, &controller->v_u, &controller->v_v, &controller->v_w); //inverse dq0 transform on voltages
        /* The SVM is normalised to the bus voltage, so pass v_max WITHOUT the
         * over-modulation factor - see svm() */
        svm(controller->v_max/OVERMODULATION, controller->v_u, controller->v_v, controller->v_w, &controller->dtc_u, &controller->dtc_v, &controller->dtc_w); //space vector modulation
