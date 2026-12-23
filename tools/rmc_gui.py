@@ -334,6 +334,27 @@ class LinkWorker(threading.Thread):
         self.samples.clear()
         self.emit("connection", None)
 
+    def read_firmware_version(self):
+        """Read optional version endpoints once on each connection."""
+        values = []
+        for suffix in ("major", "minor", "revision"):
+            name = "system.fw_version_" + suffix
+            if name not in self.device.by_name:
+                return None
+            try:
+                values.append(int(self.read(name)))
+            except (EpError, TransportError, OSError, TypeError, ValueError):
+                return None
+        version = ".".join(map(str, values))
+        name = "system.fw_version_unreleased"
+        if name in self.device.by_name:
+            try:
+                if int(self.read(name)):
+                    version += " (开发版)"
+            except (EpError, TransportError, OSError, TypeError, ValueError):
+                pass
+        return version
+
     def attach(self, kwargs):
         if kwargs.get("interface") == "vector":
             import can
@@ -355,7 +376,9 @@ class LinkWorker(threading.Thread):
             raise RuntimeError("设备缺少端点：" + ", ".join(missing))
         self.poll_index = 0
         self.next_read = 0.0
+        version = self.read_firmware_version()
         self.emit("connection", list(self.device.by_name.values()))
+        self.emit("firmware_version", version)
         self.emit("message", "已连接，等待状态更新")
 
     def enable(self):
@@ -849,6 +872,9 @@ class BenchApp:
         self.state_label = tk.Label(head, textvariable=self.state_text, padx=11, pady=5,
                                     font=(UI_FONT, 10, "bold"))
         self.state_label.pack(side="right")
+        self.firmware_version = tk.StringVar(value="固件版本 —")
+        tk.Label(head, textvariable=self.firmware_version, bg=NAV, fg=MUTED,
+                 font=(UI_FONT, 10), padx=12).pack(side="right")
         self.set_state("未连接")
 
         links = self.card(self.root, padx=12, pady=9)
@@ -1419,6 +1445,7 @@ class BenchApp:
 
     def apply_connection(self, eps):
         self.connected = eps is not None
+        self.firmware_version.set("固件版本 读取中…" if self.connected else "固件版本 —")
         if not self.connected and self.lab.busy:
             self.lab.event("lab_done", None)
         self.lab.connection(eps)
@@ -1597,6 +1624,9 @@ class BenchApp:
                 break
             if event == "connection":
                 self.apply_connection(value)
+            elif event == "firmware_version":
+                if self.connected:
+                    self.firmware_version.set("固件版本 " + (value or "未获取"))
             elif event.startswith("encoder_"):
                 self.encoder.event(event, value)
             elif event.startswith("lab_"):

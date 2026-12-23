@@ -116,6 +116,8 @@
       <file file_name="../../../../Core/Src/prefs_codec.c" />
       <file file_name="../../../../Core/Src/prefs_defs.c" />
       <file file_name="../../../../Core/Src/scope.c" />
+      <file file_name="../../../../Core/Src/stall.c" />
+      <file file_name="../../../../Core/Src/overload.c" />
     </folder>
     <folder Name="arch">
       <folder Name="riscv">

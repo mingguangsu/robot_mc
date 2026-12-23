@@ -22,6 +22,8 @@ endpoints-check:
 	$(PYTHON) tools/gen_endpoints.py --params params.json --ids tools/endpoint_ids.json --out . --check
 
 check: endpoints-check
+	$(PYTHON) tools/repo_contracts.py
+	$(PYTHON) tools/test_repo_contracts.py
 
 ######################################
 # host tests
@@ -61,11 +63,19 @@ hosttest: $(BUILD_DIR)
 	./$(HOSTTEST_MTPA)
 	$(HOSTCC) -std=gnu11 -O1 -Wall -Wextra -ICore/Inc tools/test_endpoint_proto.c Core/Src/endpoint.c -lm -o $(HOSTTEST_EP)
 	./$(HOSTTEST_EP)
+	$(HOSTCC) -std=gnu11 -O1 -Wall -Wextra -ICore/Inc tools/test_slcan_codec.c Core/Src/slcan_codec.c -lm -o $(BUILD_DIR)/test_slcan_codec
+	./$(BUILD_DIR)/test_slcan_codec
+	$(HOSTCC) -std=gnu11 -O1 -Wall -Wextra -ICore/Inc tools/test_overload_law.c -lm -o $(BUILD_DIR)/test_overload_law
+	./$(BUILD_DIR)/test_overload_law
+	$(HOSTCC) -std=gnu11 -O1 -Wall -Wextra -ICore/Inc tools/test_stall_law.c -lm -o $(BUILD_DIR)/test_stall_law
+	./$(BUILD_DIR)/test_stall_law
 
 # 上位机侧的 CAN 传输（rmc 包）：用 python-can 的 virtual 总线模拟设备，
 # 不需要硬件/适配器，但要 `pip install python-can`（所以不并进 hosttest）。
 # tools/mc_ep.py 已经是转发到 rmc 的 shim，所以这条覆盖的就是 rmc 的实现。
 hosttest-py:
+	$(PYTHON) tools/test_current_lab.py
+	$(PYTHON) tools/test_encoder_lab.py
 	$(PYTHON) tools/test_mc_ep_can.py
 
 # rmc 包（tools/rmc，PyPI: robotmc）自己的测试：描述符/分片读写/属性树/tab 补全。

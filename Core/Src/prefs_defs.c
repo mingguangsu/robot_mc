@@ -114,6 +114,20 @@ const prefs_entry_t prefs_entries[] = {
 	{287, PREFS_T_BOOL, 1, (void *)&(MTPA_EN)},
 	{288, PREFS_T_F32, 4, (void *)&(MTPA_ID_FRAC)},
 	{292, PREFS_T_I32, 4, (void *)&(USB_PROTO)},
+	{300, PREFS_T_BOOL, 1, (void *)&(STALL_EN)},
+	{301, PREFS_T_BOOL, 1, (void *)&(STALL_IMP_EN)},
+	{302, PREFS_T_I32, 4, (void *)&(STALL_TIME_MS)},
+	{303, PREFS_T_F32, 4, (void *)&(STALL_V_MIN)},
+	{304, PREFS_T_F32, 4, (void *)&(STALL_ERR_FRAC)},
+	{305, PREFS_T_F32, 4, (void *)&(STALL_ERR_MIN)},
+	{306, PREFS_T_F32, 4, (void *)&(STALL_I_FRAC)},
+	{309, PREFS_T_BOOL, 1, (void *)&(OVERLOAD_EN)},
+	{310, PREFS_T_F32, 4, (void *)&(OVERLOAD_CURRENT)},
+	{311, PREFS_T_F32, 4, (void *)&(OVERLOAD_TAU)},
+	{312, PREFS_T_F32, 4, (void *)&(OVERLOAD_COOL_TAU)},
+	{313, PREFS_T_F32, 4, (void *)&(OVERLOAD_WARN)},
+	{314, PREFS_T_F32, 4, (void *)&(OVERLOAD_FOLDBACK)},
+	{324, PREFS_T_F32, 4, (void *)&(TRAP_JERK_LIMIT)},
 };
 const unsigned prefs_entry_count = sizeof(prefs_entries) / sizeof(prefs_entries[0]);
 
@@ -222,6 +236,20 @@ void config_apply_defaults(void){
 	MTPA_EN = 0;
 	MTPA_ID_FRAC = 0.9f;
 	USB_PROTO = 1;
+	STALL_EN = 0;
+	STALL_IMP_EN = 0;
+	STALL_TIME_MS = 250;
+	STALL_V_MIN = 0.3f;
+	STALL_ERR_FRAC = 0.5f;
+	STALL_ERR_MIN = 0.15f;
+	STALL_I_FRAC = 0.85f;
+	OVERLOAD_EN = 0;
+	OVERLOAD_CURRENT = 0.0f;
+	OVERLOAD_TAU = 30.0f;
+	OVERLOAD_COOL_TAU = 0.0f;
+	OVERLOAD_WARN = 0.8f;
+	OVERLOAD_FOLDBACK = 0.0f;
+	TRAP_JERK_LIMIT = 1000.0f;
 }
 
 void config_apply_limits(void){
@@ -237,7 +265,7 @@ void config_apply_limits(void){
 	if(!isfinite(I_MAX_CONT)){I_MAX_CONT = 14.0f;}
 	if(I_MAX_CONT < 0.0f){I_MAX_CONT = 0.0f;}
 	if(I_MAX_CONT > 40.0f){I_MAX_CONT = 40.0f;}
-	if(!isfinite(I_CAL)){I_CAL = 5.0f;}
+	if(!isfinite(I_CAL)){I_CAL = 0.5f;}
 	if(I_CAL < 0.0f){I_CAL = 0.0f;}
 	if(I_CAL > 20.0f){I_CAL = 20.0f;}
 	if(!isfinite(THETA_MIN)){THETA_MIN = 0.0f;}
@@ -355,7 +383,7 @@ void config_apply_limits(void){
 	if(DECEL_LIMIT < 0.0f){DECEL_LIMIT = 0.0f;}
 	if(DECEL_LIMIT > 100000.0f){DECEL_LIMIT = 100000.0f;}
 	if(INPUT_MODE < 0){INPUT_MODE = 0;}
-	if(INPUT_MODE > 9){INPUT_MODE = 9;}
+	if(INPUT_MODE > 10){INPUT_MODE = 10;}
 	if(!isfinite(INPUT_BW)){INPUT_BW = 10.0f;}
 	if(INPUT_BW < 1.0f){INPUT_BW = 1.0f;}
 	if(INPUT_BW > 200.0f){INPUT_BW = 200.0f;}
@@ -446,4 +474,39 @@ void config_apply_limits(void){
 	if(MTPA_ID_FRAC > 0.95f){MTPA_ID_FRAC = 0.95f;}
 	if(USB_PROTO < 0){USB_PROTO = 0;}
 	if(USB_PROTO > 1){USB_PROTO = 1;}
+	if(STALL_EN > 1){STALL_EN = 1;}
+	if(STALL_IMP_EN > 1){STALL_IMP_EN = 1;}
+	if(STALL_TIME_MS < 0){STALL_TIME_MS = 0;}
+	if(STALL_TIME_MS > 60000){STALL_TIME_MS = 60000;}
+	if(!isfinite(STALL_V_MIN)){STALL_V_MIN = 0.3f;}
+	if(STALL_V_MIN < 0.0f){STALL_V_MIN = 0.0f;}
+	if(STALL_V_MIN > 200.0f){STALL_V_MIN = 200.0f;}
+	if(!isfinite(STALL_ERR_FRAC)){STALL_ERR_FRAC = 0.5f;}
+	if(STALL_ERR_FRAC < 0.0f){STALL_ERR_FRAC = 0.0f;}
+	if(STALL_ERR_FRAC > 1.0f){STALL_ERR_FRAC = 1.0f;}
+	if(!isfinite(STALL_ERR_MIN)){STALL_ERR_MIN = 0.15f;}
+	if(STALL_ERR_MIN < 0.0f){STALL_ERR_MIN = 0.0f;}
+	if(STALL_ERR_MIN > 200.0f){STALL_ERR_MIN = 200.0f;}
+	if(!isfinite(STALL_I_FRAC)){STALL_I_FRAC = 0.85f;}
+	if(STALL_I_FRAC < 0.0f){STALL_I_FRAC = 0.0f;}
+	if(STALL_I_FRAC > 1.0f){STALL_I_FRAC = 1.0f;}
+	if(OVERLOAD_EN > 1){OVERLOAD_EN = 1;}
+	if(!isfinite(OVERLOAD_CURRENT)){OVERLOAD_CURRENT = 0.0f;}
+	if(OVERLOAD_CURRENT < 0.0f){OVERLOAD_CURRENT = 0.0f;}
+	if(OVERLOAD_CURRENT > 60.0f){OVERLOAD_CURRENT = 60.0f;}
+	if(!isfinite(OVERLOAD_TAU)){OVERLOAD_TAU = 30.0f;}
+	if(OVERLOAD_TAU < 0.0f){OVERLOAD_TAU = 0.0f;}
+	if(OVERLOAD_TAU > 3600.0f){OVERLOAD_TAU = 3600.0f;}
+	if(!isfinite(OVERLOAD_COOL_TAU)){OVERLOAD_COOL_TAU = 0.0f;}
+	if(OVERLOAD_COOL_TAU < 0.0f){OVERLOAD_COOL_TAU = 0.0f;}
+	if(OVERLOAD_COOL_TAU > 3600.0f){OVERLOAD_COOL_TAU = 3600.0f;}
+	if(!isfinite(OVERLOAD_WARN)){OVERLOAD_WARN = 0.8f;}
+	if(OVERLOAD_WARN < 0.0f){OVERLOAD_WARN = 0.0f;}
+	if(OVERLOAD_WARN > 1.0f){OVERLOAD_WARN = 1.0f;}
+	if(!isfinite(OVERLOAD_FOLDBACK)){OVERLOAD_FOLDBACK = 0.0f;}
+	if(OVERLOAD_FOLDBACK < 0.0f){OVERLOAD_FOLDBACK = 0.0f;}
+	if(OVERLOAD_FOLDBACK > 1.0f){OVERLOAD_FOLDBACK = 1.0f;}
+	if(!isfinite(TRAP_JERK_LIMIT)){TRAP_JERK_LIMIT = 1000.0f;}
+	if(TRAP_JERK_LIMIT < 0.0f){TRAP_JERK_LIMIT = 0.0f;}
+	if(TRAP_JERK_LIMIT > 1000000.0f){TRAP_JERK_LIMIT = 1000000.0f;}
 }

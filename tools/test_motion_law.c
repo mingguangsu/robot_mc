@@ -625,13 +625,22 @@ static void test_ls_estimator(void)
 
 static void test_fast_pow(void)
 {
-    /* ?? x^(2/3) ? libm powf ???? <3%????????????? */
-    for (float x = 2.83f; x < 1.0e9f; x *= 1.7f) {
+    /* 快速 x^(2/3) 相对 libm powf 的误差 <3%（扫整个速度量级） */
+    for (float x = 1.0e-6f; x < 1.0e9f; x *= 1.7f) {
         float a = ml_pow_two_thirds(x);
         float b = powf(x, 2.0f / 3.0f);
         CHECK(fabsf(a - b) <= 0.03f * b);
     }
-    /* ?"? powf ?????"????? ?25%??????? ?20%? */
+    {
+        const float xs[] = {0.5f, 0.9f, 1.0f, 1.4142136f, 2.0f};
+        for (unsigned i = 0; i < sizeof(xs) / sizeof(xs[0]); i++) {
+            float a = ml_pow_two_thirds(xs[i]);
+            float b = powf(xs[i], 2.0f / 3.0f);
+            CHECK(fabsf(a - b) <= 0.01f * b);
+        }
+        CHECK_NEAR(ml_pow_two_thirds(0.0f), 0.0f, 0.0f);
+    }
+    /* 用"精确 powf 反解"的参考值比对：允许 25% 偏差，且下限留 20% 余量 */
     const float dt = 10.0f * DT25;
     for (float v = 1.0e2f; v < 1.0e7f; v *= 1.3f) {
         int m = ml_ls_window(v, dt, 1.36f, 0.05f, 1023);
@@ -699,8 +708,282 @@ static void test_ls_high_speed_grow(void)
     CHECK(s.b > 2000000000LL);      /* 确认真的越过了 int32 的界 */
 }
 
+static void test_scurve_rest(void)
+{
+    ml_scurve_t sc;
+    const float dt = 1.0f / 4000.0f;
+    const float vmax = 1.0f, amax = 10.0f, dmax = 10.0f, jerk = 1000.0f;
+    float p = 0.0f, v = 0.0f;
+    float max_v = 0.0f, max_a = 0.0f, da_max = 0.0f, prev_a = 0.0f;
+    int steps = 0, moving = 1;
+
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    /* 0 → 2 rad，1 rad/s 巡航，10 rad/s² 加减速，J = 1000：
+     * 加速 0.11 s（走 0.055 rad）→ 匀速 1.89 s → 减速 0.11 s ≈ 2.11 s */
+    while (moving && (steps < 40000)) {
+        moving = ml_scurve_step(&sc, dt, 2.0f, vmax, amax, dmax, jerk, &p, &v);
+        if (fabsf(v) > max_v) { max_v = fabsf(v); }
+        if (fabsf(sc.a) > max_a) { max_a = fabsf(sc.a); }
+        float da = fabsf(sc.a - prev_a);
+        if (da > da_max) { da_max = da; }
+        prev_a = sc.a;
+        CHECK(p >= -1e-5f && p <= 2.0f + 1e-4f);       /* 单调、不超调 */
+        steps++;
+    }
+    CHECK_NEAR(p, 2.0f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+    CHECK(max_v <= vmax + 1e-4f);                       /* 不超巡航速度 */
+    CHECK(max_a <= amax + 1e-3f);                       /* 不超加速度限值 */
+    CHECK(da_max <= jerk * dt * 1.001f + 1e-4f);        /* jerk 不超限 */
+    CHECK(steps > 8000 && steps < 9000);                /* ≈ 2.11 s */
+
+    /* 到位后再调用：停在终点，返回 0，位置不漂 */
+    moving = ml_scurve_step(&sc, dt, 2.0f, vmax, amax, dmax, jerk, &p, &v);
+    CHECK(moving == 0);
+    CHECK_NEAR(p, 2.0f, 1e-6f);
+    CHECK_NEAR(v, 0.0f, 0.0f);
+
+    /* 反向同样对称 */
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    moving = 1; steps = 0;
+    while (moving && (steps < 40000)) {
+        moving = ml_scurve_step(&sc, dt, -0.5f, vmax, amax, dmax, jerk, &p, &v);
+        steps++;
+    }
+    CHECK_NEAR(p, -0.5f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+}
+
+static void test_scurve_triangle_and_limits(void)
+{
+    ml_scurve_t sc;
+    const float dt = 1.0f / 4000.0f;
+    float p = 0.0f, v = 0.0f, max_a = 0.0f, max_v = 0.0f;
+    int moving = 1, steps = 0;
+
+    /* 短行程：加速段到不了 a_max，是三角加速度的 S 曲线 */
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    while (moving && (steps < 4000)) {
+        moving = ml_scurve_step(&sc, dt, 0.001f, 5.0f, 100.0f, 100.0f, 10000.0f, &p, &v);
+        if (fabsf(sc.a) > max_a) { max_a = fabsf(sc.a); }
+        if (fabsf(v) > max_v) { max_v = fabsf(v); }
+        steps++;
+    }
+    CHECK_NEAR(p, 0.001f, 1e-7f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+    CHECK(max_a > 0.0f && max_a < 100.0f);              /* 没到加速度限值 */
+    CHECK(max_v > 0.0f && max_v < 5.0f);
+
+    /* 加减速限值不对称：加速不超 amax，减速不超 dmax */
+    float max_pos = 0.0f, max_neg = 0.0f;
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    moving = 1; steps = 0;
+    while (moving && (steps < 40000)) {
+        moving = ml_scurve_step(&sc, dt, 1.0f, 10.0f, 50.0f, 100.0f, 1000.0f, &p, &v);
+        if (sc.a > max_pos) { max_pos = sc.a; }
+        if (-sc.a > max_neg) { max_neg = -sc.a; }
+        steps++;
+    }
+    CHECK_NEAR(p, 1.0f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+    CHECK(max_pos <= 50.0f + 1e-3f);
+    CHECK(max_neg <= 100.0f + 1e-3f);
+    CHECK(max_pos > 1.0f);                              /* 确实用到了加速度 */
+
+    /* 起始速度方向与目标相反：先减速到 0（继续远离目标），再反转到目标 */
+    float p_min = 0.0f;
+    ml_scurve_reset(&sc, 0.0f, -2.0f);
+    moving = 1; steps = 0;
+    while (moving && (steps < 40000)) {
+        moving = ml_scurve_step(&sc, dt, 1.0f, 5.0f, 20.0f, 20.0f, 500.0f, &p, &v);
+        if (p < p_min) { p_min = p; }
+        steps++;
+    }
+    CHECK_NEAR(p, 1.0f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+    CHECK(p_min < -0.05f);                              /* 停到 v=0 前会再走一点 */
+}
+
+static void test_scurve_retarget_and_edges(void)
+{
+    ml_scurve_t sc;
+    const float dt = 1.0f / 4000.0f;
+    float p = 0.0f, v = 0.0f;
+
+    /* 中途把目标改到反方向：从当前状态续规划，位置/速度连续、加速度也连续 */
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    for (int i = 0; i < 200; i++) {
+        (void)ml_scurve_step(&sc, dt, 5.0f, 1.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+    }
+    float p_before = p, v_before = v;
+    CHECK(p_before > 0.0f && p_before < 5.0f);
+    CHECK(v_before > 0.0f);
+    (void)ml_scurve_step(&sc, dt, -1.0f, 1.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+    CHECK(fabsf(p - p_before) <= 1.0f * dt + 1e-4f);
+    CHECK(fabsf(v - v_before) <= 10.0f * dt + 0.5f * 1000.0f * dt * dt + 1e-3f);
+
+    float prev_a = sc.a, da_max = 0.0f;
+    int moving = 1, steps = 0;
+    while (moving && (steps < 50000)) {
+        moving = ml_scurve_step(&sc, dt, -1.0f, 1.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+        float da = fabsf(sc.a - prev_a);
+        if (da > da_max) { da_max = da; }
+        prev_a = sc.a;
+        steps++;
+    }
+    CHECK_NEAR(p, -1.0f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+    CHECK(da_max <= 1000.0f * dt * 1.001f + 1e-3f);
+
+    /* 目标更近（剩余距离小于制动距离）：允许滑过目标，但必须回来停准 */
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    for (int i = 0; i < 200; i++) {
+        (void)ml_scurve_step(&sc, dt, 5.0f, 1.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+    }
+    moving = 1; steps = 0;
+    while (moving && (steps < 50000)) {
+        moving = ml_scurve_step(&sc, dt, 0.2f, 1.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+        steps++;
+    }
+    CHECK_NEAR(p, 0.2f, 1e-5f);
+    CHECK_NEAR(v, 0.0f, 1e-6f);
+
+    /* NaN 目标：保持当前输出，不污染状态 */
+    ml_scurve_reset(&sc, 0.25f, 0.0f);
+    moving = ml_scurve_step(&sc, dt, NAN, 5.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+    CHECK(moving == 0);
+    CHECK_NEAR(p, 0.25f, 0.0f);
+    CHECK_NEAR(v, 0.0f, 0.0f);
+
+    /* 非法限值：退化成直接跟随目标，不卡死（与 TRAP_TRAJ 一致） */
+    ml_scurve_reset(&sc, 0.0f, 9.0f);
+    moving = ml_scurve_step(&sc, dt, 3.0f, 0.0f, 10.0f, 10.0f, 1000.0f, &p, &v);
+    CHECK(moving == 0);
+    CHECK_NEAR(p, 3.0f, 0.0f);
+    CHECK_NEAR(v, 0.0f, 0.0f);
+    ml_scurve_reset(&sc, 0.0f, 0.0f);
+    moving = ml_scurve_step(&sc, dt, 3.0f, 5.0f, 10.0f, 10.0f, 0.0f, &p, &v);
+    CHECK(moving == 0);
+    CHECK_NEAR(p, 3.0f, 0.0f);
+    CHECK_NEAR(v, 0.0f, 0.0f);
+
+    /* 位置绝对值很大（输出轴多圈）时仍然连续：每拍位移不超过速度限值 */
+    ml_scurve_reset(&sc, 467.0f, 0.0f);
+    float prev = 467.0f;
+    moving = 1; steps = 0;
+    while (moving && (steps < 40000)) {
+        moving = ml_scurve_step(&sc, dt, 467.5f, 5.0f, 100.0f, 100.0f, 5000.0f, &p, &v);
+        CHECK(fabsf(p - prev) <= 5.0f * dt + 1e-3f);
+        prev = p;
+        steps++;
+    }
+    CHECK_NEAR(p, 467.5f, 0.0f);
+    CHECK_NEAR(v, 0.0f, 0.0f);
+}
+
+static void test_scurve_solver(void)
+{
+    /* 峰值速度求解器：解出的 vp 必须让 accel+decel 距离和等于目标距离 */
+    const float jerks[] = {100.0f, 1000.0f, 5000.0f};
+    const float accs[] = {10.0f, 50.0f, 200.0f};
+    const float decs[] = {10.0f, 50.0f, 200.0f};
+    const float vmaxs[] = {1.0f, 20.0f};
+    for (unsigned ji = 0; ji < sizeof(jerks) / sizeof(jerks[0]); ji++) {
+        for (unsigned ai = 0; ai < sizeof(accs) / sizeof(accs[0]); ai++) {
+            for (unsigned di = 0; di < sizeof(decs) / sizeof(decs[0]); di++) {
+                for (unsigned vi = 0; vi < sizeof(vmaxs) / sizeof(vmaxs[0]); vi++) {
+                    const float jerk = jerks[ji], amax = accs[ai];
+                    const float dmax = decs[di], vmax = vmaxs[vi];
+                    for (int k = 0; k < 200; k++) {
+                        float D = 0.001f + 0.01f * (float)((k * 37) % 200);
+                        float v0 = 0.0f;
+                        if ((k % 3) == 1) { v0 = 0.01f * (float)((k * 13) % 50); }
+                        if (v0 > vmax) { v0 = vmax; }
+                        float f0 = ml_sc_trans_dist(0.0f, v0, dmax, jerk);
+                        float fmax = ml_sc_trans_dist(v0, vmax, amax, jerk)
+                                   + ml_sc_trans_dist(0.0f, vmax, dmax, jerk);
+                        if (!(D >= f0) || !(D < fmax)) { continue; }
+                        float vp = ml_sc_solve_peak(D, v0, vmax, amax, dmax, jerk);
+                        float f = ml_sc_trans_dist(v0, vp, amax, jerk)
+                                + ml_sc_trans_dist(0.0f, vp, dmax, jerk);
+                        CHECK(vp >= v0 - 1e-5f && vp <= vmax + 1e-5f);
+                        if (fabsf(f - D) > 1e-4f * (1.0f + D) + 1e-4f) {
+                            printf("solver miss: J=%g a=%g d=%g vmax=%g v0=%g D=%g vp=%g f=%g\n",
+                                   jerk, amax, dmax, vmax, v0, D, vp, f);
+                        }
+                        CHECK(fabsf(f - D) <= 1e-4f * (1.0f + D) + 1e-4f);
+                    }
+                }
+            }
+        }
+    }
+
+    /* 低 jerk + 起始速度接近根：旧 4 次牛顿迭代会停在 3.03（正确约 2.87），
+     * 终点会差 0.4 rad；这里直接锁住求解器精度。 */
+    {
+        const float D = 1.6401f, v0 = 2.801764f, vmax = 12.4695f;
+        const float amax = 197.755f, dmax = 192.526f, jerk = 15.0381f;
+        float vp = ml_sc_solve_peak(D, v0, vmax, amax, dmax, jerk);
+        float f = ml_sc_trans_dist(v0, vp, amax, jerk)
+                + ml_sc_trans_dist(0.0f, vp, dmax, jerk);
+        CHECK(fabsf(f - D) <= 1e-4f * (1.0f + D) + 1e-4f);
+    }
+}
+
+static void test_scurve_precision_and_low_jerk(void)
+{
+    ml_scurve_t sc;
+    const float dt = 0.00025f;
+    float p = 0.0f, v = 0.0f;
+
+    /* 改目标时带非零起始加速度（pre-ramp）：求解器必须收敛到正确峰值速度，
+     * 否则终点差 0.4 rad、收尾 snap 跳变。 */
+    ml_scurve_reset(&sc, -275.079f, 2.08806f);
+    sc.a = 4.63309f;
+    float prev = -275.079f, max_dp = 0.0f, max_v = 0.0f, max_a = 0.0f;
+    int moving = 1, steps = 0;
+    while (moving && (steps < 100000)) {
+        moving = ml_scurve_step(&sc, dt, -272.649f, 12.4695f, 197.755f,
+                                192.526f, 15.0381f, &p, &v);
+        if (fabsf(p - prev) > max_dp) { max_dp = fabsf(p - prev); }
+        if (fabsf(v) > max_v) { max_v = fabsf(v); }
+        if (fabsf(sc.a) > max_a) { max_a = fabsf(sc.a); }
+        prev = p;
+        steps++;
+    }
+    CHECK_NEAR(p, -272.649f, 2e-4f);
+    CHECK_NEAR(v, 0.0f, 1e-5f);
+    CHECK(max_dp < 0.02f);          /* 旧求解器 bug 在收尾跳 ~0.44 rad */
+    CHECK(max_v < 15.0f);
+    CHECK(max_a < 200.0f);
+
+    /* 大绝对位置（221 rad）+ 低速长匀速（4.3 s）：逐拍累加位置会因 float32
+     * 舍入漂移约 0.11 rad；按段起点解析求值后收尾跳变应只有 ULP 量级。 */
+    ml_scurve_reset(&sc, 221.532f, 0.0f);
+    prev = 221.532f;
+    max_dp = 0.0f;
+    moving = 1;
+    steps = 0;
+    while (moving && (steps < 100000)) {
+        moving = ml_scurve_step(&sc, dt, 223.532f, 0.461942f, 111.424f,
+                                185.703f, 4104.88f, &p, &v);
+        if (fabsf(p - prev) > max_dp) { max_dp = fabsf(p - prev); }
+        prev = p;
+        steps++;
+    }
+    CHECK_NEAR(p, 223.532f, 2e-4f);
+    CHECK_NEAR(v, 0.0f, 1e-5f);
+    CHECK(max_dp < 0.002f);         /* 旧实现收尾跳约 0.11 rad */
+}
+
+/* ---- POS_FILTER：二阶跟踪滤波 ---- */
 int main(void)
 {
+    test_scurve_rest();
+    test_scurve_triangle_and_limits();
+    test_scurve_retarget_and_edges();
+    test_scurve_solver();
+    test_scurve_precision_and_low_jerk();
     test_clamp();
     test_slew();
     test_vel_pi();

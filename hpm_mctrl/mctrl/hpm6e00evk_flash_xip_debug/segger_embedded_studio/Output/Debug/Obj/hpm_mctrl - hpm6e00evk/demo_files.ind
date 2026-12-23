@@ -18,6 +18,8 @@
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/prefs_codec.o"
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/prefs_defs.o"
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/scope.o"
+"Output/Debug/Obj/hpm_mctrl - hpm6e00evk/stall.o"
+"Output/Debug/Obj/hpm_mctrl - hpm6e00evk/overload.o"
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/arch/riscv/l1c/hpm_l1c_drv.c.o"
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/boards/hpm6e00evk/board.c.o"
 "Output/Debug/Obj/hpm_mctrl - hpm6e00evk/boards/hpm6e00evk/pinmux.c.o"

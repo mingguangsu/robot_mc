@@ -77,7 +77,7 @@ static int prescaler(int value)
 static uint8_t input_mode_now(void)
 {
 	int m = INPUT_MODE;
-	if ((m < 0) || (m > INPUT_MODE_MIT)) { return INPUT_MODE_PASSTHROUGH; }
+	if ((m < 0) || (m > INPUT_MODE_SCURVE)) { return INPUT_MODE_PASSTHROUGH; }
 	if ((m == INPUT_MODE_MIX_CHANNELS) || (m == INPUT_MODE_MIRROR)
 	    || (m == INPUT_MODE_TUNING)) {
 		return INPUT_MODE_PASSTHROUGH;
@@ -124,6 +124,7 @@ static void motion_seed(ControllerStruct *controller, const EncoderStruct *encod
 
 	/* 切换模式后，POS_FILTER 和 TRAP_TRAJ 从实测位置重新播种。 */
 	controller->pos_filter.seeded = 0;
+	controller->pos_scurve.planned = 0;
 	controller->pos_trap.planned = 0;
 	controller->pos_trap.t = 0.0f;
 
@@ -363,6 +364,7 @@ void motion_control(ControllerStruct *controller, EncoderStruct *encoder)
 	const uint8_t in_mode = input_mode_now();
 	if (in_mode != controller->input_mode_prev) {
 		controller->pos_filter.seeded = 0;
+		controller->pos_scurve.planned = 0;
 		controller->pos_trap.planned = 0;
 		controller->pos_trap.t = 0.0f;
 		controller->input_mode_prev = in_mode;
@@ -427,6 +429,7 @@ void motion_control(ControllerStruct *controller, EncoderStruct *encoder)
 				if ((controller->p_des != controller->pos_hold_des)
 				    || !ml_pos_outside(p_meas, P_MIN, P_MAX)) {
 					holding = 0;
+					controller->pos_scurve.planned = 0;
 					controller->pos_trap.planned = 0;		/* 恢复时从当前位置重新起步 */
 					controller->pos_filter.seeded = 0;
 					/* 冻结期间帧间差分可能已经攒出一个很大的前馈，别带到恢复的第一拍 */
@@ -468,6 +471,19 @@ void motion_control(ControllerStruct *controller, EncoderStruct *encoder)
 					}
 					ml_posf_step(&controller->pos_filter, p_des, 0.0f, INPUT_BW, dt_p,
 					             &p_track, &v_ff);
+				} else if (in_mode == INPUT_MODE_SCURVE) {
+					/* 与 TRAP_TRAJ 共用 trap_* 限值，另加 config.trap_jerk_limit；
+					 * 第一次进入/改模式时从实测位置起步。 */
+					const float sc_v = ml_trap_vel(TRAP_VEL_LIMIT, v_lim);
+					const float sc_a = ml_limit_or(TRAP_ACCEL_LIMIT, ACCEL_LIMIT);
+					const float sc_d = ml_limit_or(TRAP_DECEL_LIMIT, DECEL_LIMIT);
+					const float sc_j = ml_limit_or(TRAP_JERK_LIMIT,
+					                               ML_SCURVE_JERK_DEFAULT);
+					if (!controller->pos_scurve.planned) {
+						ml_scurve_reset(&controller->pos_scurve, p_meas, 0.0f);
+					}
+					(void)ml_scurve_step(&controller->pos_scurve, dt_p, p_des,
+					                     sc_v, sc_a, sc_d, sc_j, &p_track, &v_ff);
 				}
 
 				float pos_err = p_track - p_meas;

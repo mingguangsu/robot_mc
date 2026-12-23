@@ -74,11 +74,14 @@ def _clamp(ep, value):
 class FakeDevice:
     """照 can_cyberbeast.c 的行为回答 SDO / 描述符请求。"""
 
-    def __init__(self, bus, fd, params=PARAMS, node_id=NODE, serial_number=None):
+    def __init__(self, bus, fd, params=PARAMS, node_id=NODE, serial_number=None,
+                 no_write_ack=False):
         self.bus = bus
         self.fd = fd
         self.node_id = node_id
         self.params = params
+        # 旧固件（2026-12-12 之前）的 PARAM_WRITE ACK 帧是坏的：用它复现"写没有应答"
+        self.no_write_ack = no_write_ack
         self.values = {ep: value for ep, (_n, _t, _a, value) in params.items()}
         if serial_number is not None and 30 in self.values:
             self.values[30] = serial_number
@@ -211,6 +214,8 @@ class FakeDevice:
             self._commit(ep, data[4:4 + total])
 
         # ACK：固件的 seq 恒为 0，也不带成败位
+        if self.no_write_ack:
+            return
         self._send(CB_MSG_PARAM_WRITE, src, 0,
                    bytes([flags & 0x7F, data[1], data[2], 0, 0, 0, 0, 0]))
 

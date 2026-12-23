@@ -15,6 +15,7 @@
 #include "mtpa_law.h"
 #include "phase_current_law.h"
 #include "dtc_comp.h"
+#include "stall.h"
 
 #include <math.h>
 
@@ -222,6 +223,8 @@ void init_controller_params(ControllerStruct *controller){
     controller->mtpa_id = 0.0f;
     controller->mtpa_iq_cmd = 0.0f;
     controller->i_q_peak = I_MAX;
+    controller->i_overload_cap = I_MAX;
+    controller->i_lim_base = I_MAX;
     /* 低边采样窗口阈值（analog_sample / phase_current_law.h）：AR 运行期不变，
      * 所以在这里换算一次，40 kHz 中断里只剩一次比较。必须在 MX_TIM1_Init() 之后 */
     /* N32 原注释。HPM 在 pmsm_pwm_init() 后按 PWM 半周期换算。 */
@@ -269,6 +272,8 @@ void reset_foc(ControllerStruct *controller){
     controller->mtpa_id = 0.0f;
     controller->mtpa_iq_cmd = 0.0f;
     controller->i_q_peak = I_MAX;
+    controller->i_overload_cap = I_MAX;
+    controller->i_lim_base = I_MAX;
     /* 每次进电机模式都按当前标定的 R/L 与 config.i_bw 重算电流环增益，这样
      * 标定完成或改了 i_bw 都不必等重启。纯浮点运算，只在状态切换时执行一次 */
     current_loop_retune(controller);
@@ -737,6 +742,10 @@ void commutate(ControllerStruct *controller, EncoderStruct *encoder)
                    }
                }
            }
+           controller->i_lim_base = i_lim;
+           if (OVERLOAD_EN && controller->i_overload_cap < i_lim) {
+               i_lim = controller->i_overload_cap;
+           }
            controller->i_max = i_lim;
            controller->temp_i_lim = i_lim;
 
@@ -884,6 +893,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 
        controller->v_max = OVERMODULATION*controller->v_bus_filt*(DTC_MAX-DTC_MIN)*SQRT1_3;
        controller->v_margin = controller->v_max - controller->v_ref;
+       controller->i_lim_base = I_MAX;
        controller->i_max = I_MAX; //I_MAX*(!controller->otw_flag) + I_MAX_CONT*controller->otw_flag;
 
 
@@ -1035,6 +1045,7 @@ void zero_commands(ControllerStruct * controller){
 	 * 0xFF 是哨兵值，保证下一次 motion_control() 一定重新播种一次 */
 	controller->input_mode_prev = 0xFF;
 	controller->pos_trap.planned = 0;
+	controller->pos_scurve.planned = 0;
 	controller->pos_trap.t = 0;
 	controller->pos_filter.seeded = 0;
 	controller->t_ff_slew = 0;
@@ -1057,6 +1068,7 @@ void zero_commands(ControllerStruct * controller){
 	/* 齿槽补偿标定同理：中途退出电机模式后不能接着上次的表点继续扫
 	 * （齿槽标定会清空自己的结果，见 cogging_abort） */
 	cogging_abort(controller);
+	stall_reset();
 	controller->cog_ff = 0;
 }
 

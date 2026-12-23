@@ -49,6 +49,8 @@ typedef struct{
 	volatile uint8_t cmd_pending;			// a setup command is waiting in cmd_buff
 	volatile uint8_t zero_pending;			// zero the mechanical position and save it
 	volatile uint8_t save_pending;			// write the current config to flash (endpoint action.save)
+	volatile uint8_t erase_config_pending;      // erase both configuration pages
+	volatile uint8_t erase_reboot_active;       // gate-off lock until erase/reboot completes
 	volatile uint8_t reset_config_pending;		// restore factory defaults + save (endpoint action.reset_config)
 	volatile uint8_t reboot_pending;		// reboot after the reply went out (endpoint action.reboot)
 	volatile uint8_t dfu_pending;			// reset into the ROM DFU bootloader after the reply (endpoint action.enter_dfu_mode)

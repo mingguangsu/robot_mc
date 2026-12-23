@@ -22,8 +22,8 @@
  * records keep the defaults that main() writes with config_apply_defaults();
  * records whose IDs are no longer known are carried through on save.
  *
- * The application linker region ends at 0x0807C000, so the image can never
- * grow into these pages.  The bootloader must only erase the app region. */
+ * The HPM application linker region ends at 0x803FC000. The two
+ * configuration slots occupy 0x803FC000..0x803FFFFF. */
 
 typedef struct{
 	uint32_t sequence;			// sequence number of the loaded / last-saved block
@@ -36,6 +36,8 @@ typedef struct{
  * records that exist in flash. */
 void preference_writer_load(PreferenceWriter *pr);
 int preference_writer_save(PreferenceWriter *pr);	// 1 on success, verified by CRC read-back
+
+int preference_writer_erase(PreferenceWriter *pr); // both pages erased and verified
 
 extern PreferenceWriter prefs;
 

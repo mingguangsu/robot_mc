@@ -1,12 +1,21 @@
 # 文档
 
-当前目标为 HPM6E8Y 三相 FOC 关节控制器。固件源码版本为 **1.1.1**，设备实际版本可读 `system.fw_version_major/minor/revision`。构建见[仓库首页](../README.md)。
+当前目标为 HPM6E8Y 三相 FOC 关节控制器。固件源码版本为 **1.1.5**，设备实际版本可读 `system.fw_version_major/minor/revision`。构建见[仓库首页](../README.md)。
 
 | 文档 | 内容 |
 |---|---|
 | [USER.md](USER.md) | HPM 连接、CAN 遥测、配置保存及通用操作 |
 | [DEV.md](DEV.md) | HPM 集成入口、控制和协议实现、参数生成与持久化 |
 | [parameters.md](parameters.md) | 从 `params.json` 生成的参数、动作与遥测清单 |
+| [死区补偿研究](research/deadtime_compensation.md) | 上游文献与 N32 台架资料，供 HPM 设计参考 |
+
+## 1.1.5 HPM 移植版
+
+当前为未发布构建（UNRELEASED=1）。已移植 S 曲线、堵转保护、绕组热过载、测速幂函数及 CAN 参数写入 ACK 回读容错，以及应用层配置区擦除。CANopen 与 HPM CAN OTA 尚未接入。硬件参数、20 kHz 控制周期及底层驱动沿用 HPM 工程。
+
+- 参数生成与工程检查：`make check`
+- 主机控制算法测试：`make hosttest`
+- rmc 通信测试：`make hosttest-rmc`
 
 ## HPM 首次连接
 

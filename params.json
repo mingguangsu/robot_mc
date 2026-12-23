@@ -84,7 +84,7 @@
       "unit": "A",
       "brief": "标定电流（编码器/R/L/Ld-Lq/磁链共用；测量时限制在 i_max 以内）",
       "persist": true,
-      "default": 5.0
+      "default": 0.5
     },
     {
       "name": "config.theta_min",
@@ -299,8 +299,8 @@
       "access": "rw",
       "ref": "INPUT_MODE",
       "min": 0,
-      "max": 9,
-      "brief": "输入整形模式（与 ODrive InputMode 编号一致）：0=忽略输入保持、1=直通、2=速度斜率（默认）、3=位置跟踪滤波、5=梯形位置规划、6=转矩斜坡、9=MIT(同直通)；4/7/8 不支持，按直通处理。它只整形设定值，控制环仍由 command.mode 选择",
+      "max": 10,
+      "brief": "输入整形模式（与 ODrive InputMode 编号一致）：0=忽略输入保持、1=直通、2=速度斜率（默认）、3=位置跟踪滤波、5=梯形位置规划、6=转矩斜坡、9=MIT(同直通)、10=S曲线位置规划(加加速度受限)；4/7/8 不支持，按直通处理。它只整形设定值，控制环仍由 command.mode 选择",
       "persist": true,
       "default": 2
     },
@@ -500,20 +500,20 @@
       "type": "float",
       "access": "rw",
       "ref": "L_D",
-      "min": 0.000001,
+      "min": 1e-06,
       "max": 0.01,
       "unit": "H",
       "brief": "D 轴电感（标定得出；门极关闭时才允许写）",
       "require": "!controller.gate_drive_enabled",
       "persist": true,
-      "default": 0.000095
+      "default": 9.5e-05
     },
     {
       "name": "config.l_q",
       "type": "float",
       "access": "rw",
       "ref": "L_Q",
-      "min": 0.000001,
+      "min": 1e-06,
       "max": 0.01,
       "unit": "H",
       "brief": "Q 轴电感（标定得出；门极关闭时才允许写）",
@@ -2150,7 +2150,7 @@
       "type": "uint8",
       "access": "r",
       "get": "state.save_status",
-      "brief": "最近一次写 flash 的结果（save/zero/reset_config/标定共用）：0 未执行、1 成功、2 因门极使能跳过、3 写失败"
+      "brief": "最近一次配置保存或擦除结果：0 未执行、1 成功、2 门极使能时拒绝、3 失败"
     },
     {
       "name": "system.gear_status",
@@ -2321,6 +2321,14 @@
       "brief": "恢复出厂默认值并写入 flash（要求门极关闭；会清掉标定，需重新标定并重启）",
       "require": "!controller.gate_drive_enabled",
       "call": "state.save_status = 0; state.reset_config_pending = 1;"
+    },
+    {
+      "name": "action.erase_config",
+      "type": "void",
+      "access": "w",
+      "brief": "擦除 HPM 的两个配置页（0x803FC000/0x803FE000），逐字回读验证后自动重启。重启后加载固件默认值，标定、零点及齿槽表需要重新建立。要求门极关闭。",
+      "require": "(!controller.gate_drive_enabled && !state.erase_reboot_active)",
+      "call": "state.save_status = 0; state.erase_config_pending = 1;"
     },
     {
       "name": "action.reboot",
@@ -2594,6 +2602,201 @@
       "max": 400,
       "brief": "PASSIVE 捕获（scope.wave=3）的抽取比：每 decim 个 40 kHz 控制周期存一点（1 = 40 kHz，40 = 1 kHz）。时间基准 = 40000/decim Hz，导出的表头第 4 个字段就是它",
       "persist": false
+    },
+    {
+      "name": "config.trap_jerk_limit",
+      "type": "float",
+      "access": "rw",
+      "ref": "TRAP_JERK_LIMIT",
+      "min": 0.0,
+      "max": 1000000.0,
+      "unit": "rad/s^3",
+      "brief": "input_mode=10（S 曲线 / 加加速度受限位置规划）的加加速度上限（输出轴）；0 = 用默认 1000 rad/s³。速度/加减速限值沿用 trap_vel_limit / trap_accel_limit / trap_decel_limit",
+      "persist": true,
+      "default": 1000.0
+    },
+    {
+      "name": "config.stall_enable",
+      "type": "bool",
+      "access": "rw",
+      "ref": "STALL_EN",
+      "brief": "堵转/卡死保护总开关（CSP/CSV）。判据：|速度指令|>stall_v_min、速度误差>max(frac·|v_ref|, err_min)、实测电流幅值 |I|>frac·电流上限，连续 stall_time_ms 后锁存 FAULT_STALL（回菜单才清除）。默认关；MIT（v_des≠0）还要 config.stall_impedance_en，TORQUE/CURRENT 帧不带速度指令、不覆盖",
+      "persist": true,
+      "default": 0
+    },
+    {
+      "name": "config.stall_impedance_en",
+      "type": "bool",
+      "access": "rw",
+      "ref": "STALL_IMP_EN",
+      "brief": "把堵转保护扩展到**带速度指令**的阻抗帧（MIT 的 v_des≠0）。默认关 —— v_des=0 的 MIT 保持/重力顶住是正常工况，不该跳。⚠ TORQUE(0x03)/CURRENT(0x04) 帧本身不带运动指令（固件每帧把 v_des 清 0），所以纯力矩/电流模式**不在覆盖范围**：那里“电流顶满又不动”与“重力顶住”无法区分，只能靠 config.torque_lim 限幅",
+      "persist": true,
+      "default": 0
+    },
+    {
+      "name": "config.stall_time_ms",
+      "type": "int32",
+      "access": "rw",
+      "ref": "STALL_TIME_MS",
+      "min": 0,
+      "max": 60000,
+      "unit": "ms",
+      "brief": "连续满足堵转判据的时间。必须长于正常加速/突破静摩擦的时间、短于电机热时间常数；开 dither 时至少覆盖一个 dither 周期（电流用的是已滤波的 i_d/i_q，dither 被压掉）",
+      "persist": true,
+      "default": 250
+    },
+    {
+      "name": "config.stall_v_min",
+      "type": "float",
+      "access": "rw",
+      "ref": "STALL_V_MIN",
+      "min": 0.0,
+      "max": 200.0,
+      "unit": "rad/s",
+      "brief": "低于此速度指令视为“保持”而不是“运动”，不布防（输出轴）。必须明显高于测速噪声：本机输出轴 σ≈0.044 rad/s",
+      "persist": true,
+      "default": 0.3
+    },
+    {
+      "name": "config.stall_err_frac",
+      "type": "float",
+      "access": "rw",
+      "ref": "STALL_ERR_FRAC",
+      "min": 0.0,
+      "max": 1.0,
+      "unit": "",
+      "brief": "相对速度误差门限：|v_ref-v_fb| > frac·|v_ref| 才算“该走没走”。高速段留出正常跟随滞后",
+      "persist": true,
+      "default": 0.5
+    },
+    {
+      "name": "config.stall_err_min",
+      "type": "float",
+      "access": "rw",
+      "ref": "STALL_ERR_MIN",
+      "min": 0.0,
+      "max": 200.0,
+      "unit": "rad/s",
+      "brief": "绝对速度误差下限（输出轴），防止低速时相对门限落进测速噪声。本机 σ≈0.044 rad/s，建议 >=3σ",
+      "persist": true,
+      "default": 0.15
+    },
+    {
+      "name": "config.stall_i_frac",
+      "type": "float",
+      "access": "rw",
+      "ref": "STALL_I_FRAC",
+      "min": 0.0,
+      "max": 1.0,
+      "unit": "",
+      "brief": "实测电流幅值 |I| 达到电流上限的这个比例才算“在出力”（MTPA/弱磁会把电流分到 Id，所以不用 |i_q|）。分母用帧内/配置的电流上限，不含温度降流（降流时不能把正常限流当成堵转）",
+      "persist": true,
+      "default": 0.85
+    },
+    {
+      "name": "config.overload_enable",
+      "type": "bool",
+      "access": "rw",
+      "ref": "OVERLOAD_EN",
+      "brief": "绕组过载（I²t 热模型）总开关。默认关；还要设置 config.overload_current>0 才真正生效。q 是热状态（τ·dq/dt=I²−q，单位 A²），h=q/I_c²：h≥overload_warn 只预警，h≥1 锁 FAULT_OVERLOAD。可选 fold-back 见 config.overload_foldback。功率级仍由 NTC + 瞬时过流保护",
+      "persist": true,
+      "default": 0
+    },
+    {
+      "name": "config.overload_current",
+      "type": "float",
+      "access": "rw",
+      "ref": "OVERLOAD_CURRENT",
+      "min": 0.0,
+      "unit": "A",
+      "brief": "热极限电流 I_c——**峰值相电流幅值**（与 config.i_max / telemetry.i_q 同量纲，不是 RMS）。稳态时它使绕组达到额定温升。数据手册的连续电流是 RMS：I_c = √2 × I_rms,连续 × (0.8~1.0)，0.8~1.0 用来覆盖 R(T) 未补偿（100 °C 铜阻比 25 °C 高约 30%）。例：连续 4 A RMS → I_c ≈ 4.5~5.7 A。0 = 不配置（模型不动作）",
+      "persist": true,
+      "default": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "config.overload_tau",
+      "type": "float",
+      "access": "rw",
+      "ref": "OVERLOAD_TAU",
+      "min": 0.0,
+      "max": 3600.0,
+      "unit": "s",
+      "brief": "绕组热时间常数 τ（s）。冷态跳闸时间 = τ·ln(S/(S−1))，S=(I/I_c)²；典型小型伺服绕组热斑 5~60 s。τ 越小越保守；0 = 关闭积分",
+      "persist": true,
+      "default": 30.0
+    },
+    {
+      "name": "config.overload_cool_tau",
+      "type": "float",
+      "access": "rw",
+      "ref": "OVERLOAD_COOL_TAU",
+      "min": 0.0,
+      "max": 3600.0,
+      "unit": "s",
+      "brief": "停机冷却时间常数（s）。0 = 沿用 overload_tau；电流低于 5% I_c 时用它（机壳/散热器冷却更慢时可设得比加热 τ 大）",
+      "persist": true,
+      "default": 0.0
+    },
+    {
+      "name": "config.overload_warn",
+      "type": "float",
+      "access": "rw",
+      "ref": "OVERLOAD_WARN",
+      "min": 0.0,
+      "max": 1.0,
+      "brief": "热容量预警阈值（0..1，默认 0.8）：h=q/I_c² 超过它置 telemetry.overload_state 的 WARN 位并串口打印一次，不动作。带 5% 回差",
+      "persist": true,
+      "default": 0.8
+    },
+    {
+      "name": "config.overload_foldback",
+      "type": "float",
+      "access": "rw",
+      "ref": "OVERLOAD_FOLDBACK",
+      "min": 0.0,
+      "max": 1.0,
+      "brief": "热 fold-back：h=1 时允许的电流上限 = 该值 × overload_current（0 = 关闭，只预警+跳闸）。h 从 overload_warn 到 1 线性把电流上限从**当前标称上限**（config.i_max 经温度/转矩限幅后，即 telemetry.overload_cap 在未降流时的值）压到该值；默认 0，避免机器人关节静默掉力",
+      "persist": true,
+      "default": 0.0
+    },
+    {
+      "name": "telemetry.stall_timer",
+      "type": "float",
+      "access": "r",
+      "get": "stall_timer_s()",
+      "unit": "s",
+      "brief": "堵转判据已连续满足的时间（去抖进度）；达到 config.stall_time_ms 时锁存 FAULT_STALL"
+    },
+    {
+      "name": "telemetry.stall_flags",
+      "type": "uint8",
+      "access": "r",
+      "get": "stall_flags()",
+      "brief": "最近一拍堵转判据的三个与门：bit0 有运动指令、bit1 该走没走、bit2 电流接近上限"
+    },
+    {
+      "name": "telemetry.overload_state",
+      "type": "uint8",
+      "access": "r",
+      "get": "overload_state()",
+      "brief": "过载状态位：bit0 ACTIVE、bit1 WARN、bit2 FOLD、bit3 TRIP、bit4 INVALID（输入非有限，q 冻结）"
+    },
+    {
+      "name": "telemetry.overload_h",
+      "type": "float",
+      "access": "r",
+      "get": "overload_h()",
+      "unit": "",
+      "brief": "热容量占用率 h=q/I_c²（0..1，×100 = %）。未配置 overload_current 时为 0；保护关闭时仍报告真实热状态（q 一直在冷却，不会因为关开关而清零）"
+    },
+    {
+      "name": "telemetry.overload_cap",
+      "type": "float",
+      "access": "r",
+      "get": "overload_cap()",
+      "unit": "A",
+      "brief": "热 fold-back 后的电流上限（A）；关闭/未预警时 = 当前标称上限（config.i_max 经温度/转矩限幅后）"
     }
   ]
 }

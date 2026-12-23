@@ -437,3 +437,8 @@ python -m twine upload dist/*
 
 协议细节见 `Core/Inc/endpoint.h`、`Core/Src/can_cyberbeast.c` 与仓库
 `docs/DEV.md` 的 “endpoint 协议 / CAN：协议选择与 CYBERBEAST” 两节。
+
+
+### CAN 参数写入 ACK 容错
+
+如果可读写参数未收到匹配的 PARAM_WRITE ACK，rmc 会读取参数值验证写入结果。首次等待 0.4 秒，确认 ACK 缺失后等待 0.06 秒。只写端点及不读回的操作仍会报告缺失 ACK。该行为适用于 CYBERBEAST 参数传输。

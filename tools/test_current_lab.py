@@ -62,6 +62,36 @@ def mock_worker():
     return w
 
 
+class FirmwareVersionTests(unittest.TestCase):
+    def setUp(self):
+        self.worker = LinkWorker(queue.Queue())
+        self.values = {
+            "system.fw_version_major": 1,
+            "system.fw_version_minor": 1,
+            "system.fw_version_revision": 5,
+            "system.fw_version_unreleased": 1,
+        }
+        self.worker.device = SimpleNamespace(by_name=self.values, read=self.values.__getitem__)
+
+    def test_release_and_development(self):
+        self.assertTrue(self.worker.read_firmware_version().startswith("1.1.5 "))
+        self.values["system.fw_version_unreleased"] = 0
+        self.assertEqual(self.worker.read_firmware_version(), "1.1.5")
+
+    def test_older_firmware_missing_fields(self):
+        del self.values["system.fw_version_unreleased"]
+        self.assertEqual(self.worker.read_firmware_version(), "1.1.5")
+        del self.values["system.fw_version_revision"]
+        self.assertIsNone(self.worker.read_firmware_version())
+
+    def test_optional_read_failure(self):
+        from rmc import EpError
+        def fail(name):
+            raise EpError("timeout")
+        self.worker.device.read = fail
+        self.assertIsNone(self.worker.read_firmware_version())
+
+
 class LabTests(unittest.TestCase):
     def test_all_modes(self):
         for mode in lab.MODES:

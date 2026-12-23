@@ -115,3 +115,44 @@ int preference_writer_save(PreferenceWriter *pr){
 	pr->loaded = 1;
 	return 1;
 }
+
+/* Erase the inactive page first, preserving the newest valid block until
+ * the first page has been erased and verified. Called with gates disabled. */
+int preference_writer_erase(PreferenceWriter *pr)
+{
+    if (!flash_ready) return 0;
+
+    for (unsigned pass = 0; pass < N_SECTORS; ++pass) {
+        unsigned sector = pass == 0 ? !pr->active_sector : pr->active_sector;
+        uint32_t base = sector_addr[sector];
+        unsigned mask = motor_irq_save();
+        motor_watchdog_feed();
+        int ok = rom_xpi_nor_erase(HPM_XPI0, xpi_xfer_channel_auto, &flash_config,
+                                  base - 0x80000000U, PREFS_PAGE_SIZE) == status_success;
+        l1c_dc_invalidate(base, PREFS_PAGE_SIZE);
+        motor_irq_restore(mask);
+        motor_watchdog_feed();
+
+        /* Check every word, including data outside the current TLV payload. */
+        const volatile uint32_t *page = (const volatile uint32_t *)base;
+        for (unsigned i = 0; ok && i < PREFS_PAGE_SIZE / sizeof(uint32_t); ++i) {
+            if (page[i] != UINT32_MAX) ok = 0;
+        }
+        if (!ok) {
+            /* A failed erase can be partial. Do not retain a stale loaded flag. */
+            uint32_t sequence;
+            uint16_t payload_len;
+            if (pr->loaded && !block_valid(pr->active_sector, &sequence, &payload_len)) {
+                pr->loaded = 0;
+                pr->sequence = 0;
+            }
+            return 0;
+        }
+    }
+
+    pr->active_sector = 0;
+    pr->sequence = 0;
+    pr->schema = PREFS_SCHEMA;
+    pr->loaded = 0;
+    return 1;
+}

@@ -1197,3 +1197,15 @@ rmc --port COM7 call action.enter_dfu_mode
 `can_baud = 5000000` 就是 1M 仲裁 / 5M 数据）。两者都是**下次上电生效**，
 `system.can_prot_active` / `system.can_fd` / `system.can_baud_active` 可核对
 当前实际运行值。详见 [DEV.md](DEV.md#can协议选择与-cyberbeast)。
+
+
+## 1.1.5 新增控制功能（HPM）
+
+- S 曲线位置规划：位置模式下设置 `config.input_mode=10`，速度和加减速沿用 `config.trap_vel_limit`、`config.trap_accel_limit`、`config.trap_decel_limit`。`config.trap_jerk_limit` 单位 rad/s³，默认 1000。
+- 堵转保护：`config.stall_enable` 默认关闭，持续判定时间由 `config.stall_time_ms` 设置（默认250 ms）。
+- 绕组热过载：`config.overload_enable` 默认关闭，`config.overload_current` 为电流矢量幅值（峰值口径），需结合电机热参数设置 `config.overload_tau`。
+- CAN 参数写入：ACK 缺失时，可读写参数采用读回校验；只写参数仍要求 ACK。
+
+### HPM 配置区擦除
+
+门极关闭后，可在 rmc shell 执行 `m0.action.erase_config()`（309 个可见端点版本，ID 323）。固件只擦除 0x803FC000 和 0x803FE000 两个 8 KiB 配置页，逐字回读验证后自动重启。重启后 `system.prefs_loaded=0`、`system.prefs_sequence=0`，需要重新标定并保存参数。CAN ID、速率等使用固件默认值。与 `action.reset_config` 相比，擦除模式也会删除旧版本遗留的未知配置记录。擦除失败则报告 `system.save_status=3`，可能存在部分擦除。

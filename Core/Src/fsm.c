@@ -18,6 +18,8 @@
 #include "position_sensor.h"
 #include "cogging.h"
 #include "scope.h"			// 电流环扫频（scope_apply/scope_capture/scope_poll）
+#include "stall.h"			// 堵转/卡死保护（主循环轮询 + 故障报告）
+#include "overload.h"		// 绕组过载热模型（I²t，主循环轮询）
 #include "prefs_defs.h"		// config_apply_defaults() / config_apply_limits()
 
 extern uint32_t _reboot_cookie;
@@ -49,6 +51,7 @@ extern uint32_t _reboot_cookie;
 
  void run_fsm(FSMStruct * fsmstate){
 	 /* run_fsm is run every commutation interrupt cycle */
+	 if(fsmstate->erase_reboot_active){return;}
 
 	 /* A latched fault forces the fault state, from any state.  Clearing it
 	  * requires explicitly exiting to the menu (esc or the CAN menu command) */
@@ -568,6 +571,37 @@ extern uint32_t _reboot_cookie;
 	 static uint32_t cog_deadline = 0;
 	 static uint16_t cog_last_print = 0;
 
+     /* A successful erase must not be followed by a pending save or motor start. */
+     if(fsmstate->erase_reboot_active){
+         if((int32_t)((uint32_t)controller.loop_count - reboot_deadline) >= 0){
+             (void)motor_irq_save();
+             motor_reset();
+         }
+         return;
+     }
+     if(fsmstate->erase_config_pending){
+         unsigned irq = motor_irq_save();
+         fsmstate->erase_config_pending = 0;
+         int allowed = !controller.gate_drive_enabled;
+         if(allowed){fsmstate->erase_reboot_active = 1;}
+         motor_irq_restore(irq);
+
+         if(!allowed){
+             fsmstate->save_status = 2;
+             myprintf("\r\n  Erase skipped: gate drive is enabled\r\n");
+         } else {
+             fsmstate->save_status = preference_writer_erase(&prefs) ? 1 : 3;
+             if(fsmstate->save_status == 1){
+                 myprintf("\r\n  Config pages erased; rebooting with defaults\r\n");
+                 reboot_deadline = (uint32_t)controller.loop_count + REBOOT_DELAY_CYCLES;
+                 return;
+             }
+             myprintf("\r\n  Config erase failed; check flash and retry\r\n");
+             fsmstate->erase_reboot_active = 0;
+             return;
+         }
+     }
+
 	 /* Print any calibration milestone messages queued by the ISR (calibration
 	  * runs in the control interrupt and must not print there) */
 	 cal_print_flush(&comm_encoder_cal);
@@ -580,6 +614,18 @@ extern uint32_t _reboot_cookie;
 	 /* MTPA：参数变化时重建查表（否则只是一次比较）。中断里只查表，
 	  * 见 foc.c 的 mtpa_service() */
 	 mtpa_service();
+
+	 /* 堵转/卡死：主循环轮询（~1 kHz），只读现有信号；armed 条件在 stall.c 里。
+	  * 不放进 40 kHz 中断，避免占用已经很紧的周期预算 */
+	 stall_poll();
+
+	 /* 绕组过载：一阶热模型（q 单位 A²，τ·dq/dt = I²−q），同样只在主循环。
+	  * 关闭时仍然冷却/积分，打开后热状态是真实的 */
+	 overload_poll();
+	 if(overload_take_warn_event()){
+		 myprintf("\r\nOVERLOAD WARNING: thermal %.0f%%, I_cont %.2f A, limit %.2f A\r\n",
+		          100.0f*overload_h(), OVERLOAD_CURRENT, overload_cap());
+	 }
 
 	 /* 电流环扫频的结果合并/看门狗/导波形（重活，绝不能放在中断里）*/
 	 scope_poll();
@@ -800,7 +846,9 @@ extern uint32_t _reboot_cookie;
 			 if(controller.fault & FAULT_OC){myprintf("  Overcurrent: phase current hit %.1f A (limit %.1f A)\r\n", controller.fault_iabs, controller.i_oc_limit);}
 			 if(controller.fault & FAULT_FET_OT){myprintf("  FET over-temperature: %.1f C (limit %.1f C)\r\n", controller.mos_temp, FET_TEMP_HI);}
 			 if(controller.fault & FAULT_MOT_OT){myprintf("  Motor over-temperature: %.1f C (limit %.1f C)\r\n", controller.mot_temp, MOT_TEMP_HI);}
+			 if(controller.fault & FAULT_OVERLOAD){myprintf("  Overload: thermal %.0f%% (I=%.2f A, I_cont=%.2f A, tau=%.0f s)\r\n", 100.0f*overload_trip_h(), overload_trip_i(), OVERLOAD_CURRENT, OVERLOAD_TAU);}
 			 if(controller.fault & FAULT_POS){myprintf("  Position following error: %.3f rad (limit %.3f rad)\r\n", controller.pos_err, POS_ERROR_FAULT);}
+			 if(controller.fault & FAULT_STALL){myprintf("  Stall/jam: commanded %.2f rad/s, measured %.2f rad/s (limit %d ms)\r\n", stall_trip_v_ref(), stall_trip_v_fb(), STALL_TIME_MS);}
 			 if(controller.fault & FAULT_ESTOP){myprintf("  E-stop requested over CAN\r\n");}
 			 myprintf("  esc (or the CAN menu command) to clear\r\n");
 		 }

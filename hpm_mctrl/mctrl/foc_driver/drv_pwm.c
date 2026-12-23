@@ -19,7 +19,7 @@ uint32_t hpm_pwm_reload;
     } while (0)
 
 #define DisablePwmOutput() \
-    do { \
+    do { \  
         BOARD_PMSM0PWM->WORK_CTRL0 = PWM_UNLOCK_KEY; \
         BOARD_PMSM0PWM->FORCE_MODE = (BOARD_PMSM0PWM->FORCE_MODE & \
             ~(PWMV2_FORCE_MODE_POLARITY_SET(0x3FU) | PWMV2_FORCE_MODE_FORCE_MODE_SET(0xFFFU))) | \

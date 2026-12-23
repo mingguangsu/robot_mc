@@ -17,7 +17,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.i_max` | 2 | float | rw | A | 0.0 .. `I_MAX_LIMIT` | I_MAX_LIMIT | 是 | 相电流指令限幅，默认采用板级峰值上限 60 A。软件过流锁存阈值为设定值的 1.2 倍。 |
 | `config.i_fw_max` | 3 | float | rw | A | 0.0 .. 33.0 | 0.0 | 是 | 弱磁电流上限 |
 | `config.i_max_cont` | 4 | float | rw | A | 0.0 .. 40.0 | 14.0 | 是 | 连续电流上限 |
-| `config.i_cal` | 5 | float | rw | A | 0.0 .. 20.0 | 5.0 | 是 | 标定电流（编码器/R/L/Ld-Lq/磁链共用；测量时限制在 i_max 以内） |
+| `config.i_cal` | 5 | float | rw | A | 0.0 .. 20.0 | 0.5 | 是 | 标定电流（编码器/R/L/Ld-Lq/磁链共用；测量时限制在 i_max 以内） |
 | `config.theta_min` | 6 | float | rw | rad | — | 0.0 | 是 | 机械角下限 |
 | `config.theta_max` | 7 | float | rw | rad | — | 0.0 | 是 | 机械角上限 |
 | `config.p_max` | 8 | float | rw | rad | ≥ 0.0 | 0.0 | 是 | 位置设定值上限（输出轴 rad）；写入同时更新 p_min = -p_max。允许的目标区间：界内是 [p_min, p_max]；实测位置已在界外时放宽到当前位置这一侧（限位 0~10、当前 15 时可以写 12，但写不了 16），见 motion_law.h 的 ml_pos_cmd_range()。p_max 与 p_min 都为 0（P_MAX <= P_MIN）时**不限位**。CSV 与纯力矩（CST，kp=kd=0）下同一组限位还按**实测位置**封住越界方向（越界只允许回转），见 motion_law.h 的 ml_pos_dir_gate()。CSP 切模式时若实测位置已在界外，位置环冻结、不强制回限位，直到主站写入不同的目标（见 motion.c 的 pos_hold） |
@@ -36,7 +36,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.trap_vel_limit` | 211 | float | rw | rad/s | 0.0 .. 200.0 | 0.0 | 是 | input_mode=5（梯形规划）的巡航速度上限（输出轴），与运行期限速取较小值；0 = 用 config.v_max / 帧内 vel_limit |
 | `config.trap_accel_limit` | 212 | float | rw | rad/s^2 | 0.0 .. 100000.0 | 0.0 | 是 | input_mode=5 的加速度；0 = 用 config.accel_limit |
 | `config.trap_decel_limit` | 213 | float | rw | rad/s^2 | 0.0 .. 100000.0 | 0.0 | 是 | input_mode=5 的减速度；0 = 用 config.decel_limit（再为 0 时用 accel_limit） |
-| `config.input_mode` | 182 | int32 | rw |  | 0 .. 9 | 2 | 是 | 输入整形模式（与 ODrive InputMode 编号一致）：0=忽略输入保持、1=直通、2=速度斜率（默认）、3=位置跟踪滤波、5=梯形位置规划、6=转矩斜坡、9=MIT(同直通)；4/7/8 不支持，按直通处理。它只整形设定值，控制环仍由 command.mode 选择 |
+| `config.input_mode` | 182 | int32 | rw |  | 0 .. 10 | 2 | 是 | 输入整形模式（与 ODrive InputMode 编号一致）：0=忽略输入保持、1=直通、2=速度斜率（默认）、3=位置跟踪滤波、5=梯形位置规划、6=转矩斜坡、9=MIT(同直通)、10=S曲线位置规划(加加速度受限)；4/7/8 不支持，按直通处理。它只整形设定值，控制环仍由 command.mode 选择 |
 | `config.input_bw` | 183 | float | rw | 1/s | 1.0 .. 200.0 | 10.0 | 是 | input_mode=3（位置跟踪滤波）的跟踪带宽；离散稳定限制在 4 kHz 位置环上约 45 1/s，超了固件会自动压低增益 |
 | `config.torque_ramp_rate` | 184 | float | rw | N-m/s | 0.0 .. 10000.0 | 1.0 | 是 | input_mode=6（转矩斜坡）下前馈转矩的变化率；0 = 不限（直通）。只在阻抗/MIT 模式下生效 |
 | `config.enable_vel_limit` | 185 | bool | rw |  | — | 1 | 是 | 速度设定值限幅总开关：false 时 CSV/CSP/帧内 vel_limit 都不再受 config.v_max 约束（此时 command.v_des 的物理范围是 ±200 rad/s）。默认 true |
@@ -109,6 +109,20 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `config.cogging_method` | 238 | int32 | rw |  | 0 .. 1 | 1 | 是 | 标定方法：1 = 匀速扫描（默认，约 10 s）—— 转子匀速转一圈再反向转回来，按转子位置分箱累积速度环输出；动摩擦是常值且两向相反，平均后抵消，没有静摩擦误差。0 = 逐点停住读积分器 —— 测的是纯静态力矩，但静摩擦（本机粘滞带 ±0.15 A）会把 0.02 A 量级的齿槽信号淹没，台架实测幅值偏大 3 倍、相位差 60°，不推荐 |
 | `config.cogging_sweep_ms` | 239 | int32 | rw | ms | 500 .. 20000 | 12000 | 是 | 扫描法：一个转子机械圈走多少毫秒（默认 8000 = 0.125 圈/s，齿槽基波约 3~15 Hz，远低于速度环带宽）。台架实测：2000/4000/8000/16000 对应两遍差异 0.243/0.111/0.043/0.032 A（信号约 0.055 A）；已经加了 90 Hz 二阶低通，默认值够用。调慢更干净但更久（两圈合计约 2×该值） |
 | `config.cogging_index` | 225 | int32 | rw |  | 0 .. 1023 | 0 | 否 | 诊断游标：配合 telemetry.cogging_value 逐个读表（tools/cogging_test.py dump 用），不持久化 |
+| `config.trap_jerk_limit` | 324 | float | rw | rad/s^3 | 0.0 .. 1000000.0 | 1000.0 | 是 | input_mode=10（S 曲线 / 加加速度受限位置规划）的加加速度上限（输出轴）；0 = 用默认 1000 rad/s³。速度/加减速限值沿用 trap_vel_limit / trap_accel_limit / trap_decel_limit |
+| `config.stall_enable` | 300 | bool | rw |  | — | 0 | 是 | 堵转/卡死保护总开关（CSP/CSV）。判据：\|速度指令\|>stall_v_min、速度误差>max(frac·\|v_ref\|, err_min)、实测电流幅值 \|I\|>frac·电流上限，连续 stall_time_ms 后锁存 FAULT_STALL（回菜单才清除）。默认关；MIT（v_des≠0）还要 config.stall_impedance_en，TORQUE/CURRENT 帧不带速度指令、不覆盖 |
+| `config.stall_impedance_en` | 301 | bool | rw |  | — | 0 | 是 | 把堵转保护扩展到**带速度指令**的阻抗帧（MIT 的 v_des≠0）。默认关 —— v_des=0 的 MIT 保持/重力顶住是正常工况，不该跳。⚠ TORQUE(0x03)/CURRENT(0x04) 帧本身不带运动指令（固件每帧把 v_des 清 0），所以纯力矩/电流模式**不在覆盖范围**：那里“电流顶满又不动”与“重力顶住”无法区分，只能靠 config.torque_lim 限幅 |
+| `config.stall_time_ms` | 302 | int32 | rw | ms | 0 .. 60000 | 250 | 是 | 连续满足堵转判据的时间。必须长于正常加速/突破静摩擦的时间、短于电机热时间常数；开 dither 时至少覆盖一个 dither 周期（电流用的是已滤波的 i_d/i_q，dither 被压掉） |
+| `config.stall_v_min` | 303 | float | rw | rad/s | 0.0 .. 200.0 | 0.3 | 是 | 低于此速度指令视为“保持”而不是“运动”，不布防（输出轴）。必须明显高于测速噪声：本机输出轴 σ≈0.044 rad/s |
+| `config.stall_err_frac` | 304 | float | rw |  | 0.0 .. 1.0 | 0.5 | 是 | 相对速度误差门限：\|v_ref-v_fb\| > frac·\|v_ref\| 才算“该走没走”。高速段留出正常跟随滞后 |
+| `config.stall_err_min` | 305 | float | rw | rad/s | 0.0 .. 200.0 | 0.15 | 是 | 绝对速度误差下限（输出轴），防止低速时相对门限落进测速噪声。本机 σ≈0.044 rad/s，建议 >=3σ |
+| `config.stall_i_frac` | 306 | float | rw |  | 0.0 .. 1.0 | 0.85 | 是 | 实测电流幅值 \|I\| 达到电流上限的这个比例才算“在出力”（MTPA/弱磁会把电流分到 Id，所以不用 \|i_q\|）。分母用帧内/配置的电流上限，不含温度降流（降流时不能把正常限流当成堵转） |
+| `config.overload_enable` | 309 | bool | rw |  | — | 0 | 是 | 绕组过载（I²t 热模型）总开关。默认关；还要设置 config.overload_current>0 才真正生效。q 是热状态（τ·dq/dt=I²−q，单位 A²），h=q/I_c²：h≥overload_warn 只预警，h≥1 锁 FAULT_OVERLOAD。可选 fold-back 见 config.overload_foldback。功率级仍由 NTC + 瞬时过流保护 |
+| `config.overload_current` | 310 | float | rw | A | 0.0 .. 60.0 | 0.0 | 是 | 热极限电流 I_c——**峰值相电流幅值**（与 config.i_max / telemetry.i_q 同量纲，不是 RMS）。稳态时它使绕组达到额定温升。数据手册的连续电流是 RMS：I_c = √2 × I_rms,连续 × (0.8~1.0)，0.8~1.0 用来覆盖 R(T) 未补偿（100 °C 铜阻比 25 °C 高约 30%）。例：连续 4 A RMS → I_c ≈ 4.5~5.7 A。0 = 不配置（模型不动作） |
+| `config.overload_tau` | 311 | float | rw | s | 0.0 .. 3600.0 | 30.0 | 是 | 绕组热时间常数 τ（s）。冷态跳闸时间 = τ·ln(S/(S−1))，S=(I/I_c)²；典型小型伺服绕组热斑 5~60 s。τ 越小越保守；0 = 关闭积分 |
+| `config.overload_cool_tau` | 312 | float | rw | s | 0.0 .. 3600.0 | 0.0 | 是 | 停机冷却时间常数（s）。0 = 沿用 overload_tau；电流低于 5% I_c 时用它（机壳/散热器冷却更慢时可设得比加热 τ 大） |
+| `config.overload_warn` | 313 | float | rw |  | 0.0 .. 1.0 | 0.8 | 是 | 热容量预警阈值（0..1，默认 0.8）：h=q/I_c² 超过它置 telemetry.overload_state 的 WARN 位并串口打印一次，不动作。带 5% 回差 |
+| `config.overload_foldback` | 314 | float | rw |  | 0.0 .. 1.0 | 0.0 | 是 | 热 fold-back：h=1 时允许的电流上限 = 该值 × overload_current（0 = 关闭，只预警+跳闸）。h 从 overload_warn 到 1 线性把电流上限从**当前标称上限**（config.i_max 经温度/转矩限幅后，即 telemetry.overload_cap 在未降流时的值）压到该值；默认 0，避免机器人关节静默掉力 |
 
 ## command：运行命令（电机模式下有效）
 
@@ -239,6 +253,11 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `telemetry.scope_overshoot` | 262 | float | r | % | — | — | 否 | 阶跃超调（相对阶跃幅度，取实测稳态值） |
 | `telemetry.scope_settle` | 264 | float | r | s | — | — | 否 | 阶跃进入 ±2% 带的时间（在 0.8 ms 箱式平均上判、要求连续保持 1 ms）；-1 表示捕获窗内没稳定 |
 | `telemetry.scope_t90` | 263 | float | r | s | — | — | 否 | 阶跃的 10%→90% 上升时间；-1 表示没找到（幅度太小或已经发散） |
+| `telemetry.stall_timer` | 307 | float | r | s | — | — | 否 | 堵转判据已连续满足的时间（去抖进度）；达到 config.stall_time_ms 时锁存 FAULT_STALL |
+| `telemetry.stall_flags` | 308 | uint8 | r |  | — | — | 否 | 最近一拍堵转判据的三个与门：bit0 有运动指令、bit1 该走没走、bit2 电流接近上限 |
+| `telemetry.overload_state` | 315 | uint8 | r |  | — | — | 否 | 过载状态位：bit0 ACTIVE、bit1 WARN、bit2 FOLD、bit3 TRIP、bit4 INVALID（输入非有限，q 冻结） |
+| `telemetry.overload_h` | 316 | float | r |  | — | — | 否 | 热容量占用率 h=q/I_c²（0..1，×100 = %）。未配置 overload_current 时为 0；保护关闭时仍报告真实热状态（q 一直在冷却，不会因为关开关而清零） |
+| `telemetry.overload_cap` | 317 | float | r | A | — | — | 否 | 热 fold-back 后的电流上限（A）；关闭/未预警时 = 当前标称上限（config.i_max 经温度/转矩限幅后） |
 
 ## timing：ISR 耗时统计（只读）
 
@@ -278,7 +297,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `system.config_schema` | 117 | uint16 | r |  | — | — | 否 | 配置记录的格式版本（PREFS_SCHEMA），用于升级迁移 |
 | `system.prefs_loaded` | 70 | bool | r |  | — | — | 否 | 是否从 flash 成功加载过配置 |
 | `system.inertia_status` | 153 | uint8 | r |  | — | — | 否 | 惯量标定状态：0 未跑 / 1 运行中（约 3 s：连测 3 次取中位 + 进出电机模式）/ 2 成功（结果在 config.inertia）/ 3 关节本来就在动 / 4 突破电流超时（卡住或摩擦过大）/ 5 台阶太短（样本不足）或超时 / 6 激励不足（斜率不可信）/ 7 进不了电机模式 |
-| `system.save_status` | 119 | uint8 | r |  | — | — | 否 | 最近一次写 flash 的结果（save/zero/reset_config/标定共用）：0 未执行、1 成功、2 因门极使能跳过、3 写失败 |
+| `system.save_status` | 119 | uint8 | r |  | — | — | 否 | 最近一次配置保存或擦除结果：0 未执行、1 成功、2 门极使能时拒绝、3 失败 |
 | `system.gear_status` | 205 | int8 | r |  | — | — | 否 | 最近一次齿轮式双编动作的结果：0 未执行、1 成功、-1 齿数/方向配置非法、-2 还没有参考（先 action.gear_capture）、-3 副编码器没响应、-4 门极使能时被拒绝 |
 | `system.can_prot_active` | 123 | int32 | r |  | — | — | 否 | 当前生效的 CAN 协议（0=旧 11-bit，1=CYBERBEAST） |
 | `system.can_fd` | 124 | bool | r |  | — | — | 否 | 当前是否以 CAN FD 运行 |
@@ -306,6 +325,7 @@ ID 由 `tools/endpoint_ids.json` 锁定，固件升级不会改变；`access` �
 | `action.motor_mode` | 75 | function | w |  | — | — | 否 | 进入电机模式（仅菜单状态，且 config.pre_calibrated 必须为 true） |
 | `action.calibrate` | 76 | function | w |  | — | — | 否 | 进入标定（相序/极对数、编码器零位与 LUT、R/L/Ld-Lq/磁链；仅菜单状态）。成功后自动置 config.pre_calibrated 并保存；失败不写 flash 且保持未标定 |
 | `action.reset_config` | 126 | function | w |  | — | — | 否 | 恢复出厂默认值并写入 flash（要求门极关闭；会清掉标定，需重新标定并重启） |
+| `action.erase_config` | 323 | function | w |  | — | — | 否 | 擦除 HPM 的两个配置页（0x803FC000/0x803FE000），逐字回读验证后自动重启。重启后加载固件默认值，标定、零点及齿槽表需要重新建立。要求门极关闭。 |
 | `action.reboot` | 127 | function | w |  | — | — | 否 | 重启控制器（应答发出后约 0.5 s 复位，配置按已保存的值重新加载） |
 | `action.enter_dfu_mode` | 180 | function | w |  | — | — | 否 | 先应答、约 0.5 s 后复位并跳进 ROM DFU 引导程序（之后约 2 s 跳转，USB 会重新枚举）。与串口菜单的 'd' 同义，用于救砖/整片烧写；配置与标定是否保留取决于下载的地址范围（只写 app 区就保留） |
 | `action.enter_bootloader_mode` | 242 | function | w |  | — | — | 否 | 先应答、约 0.5 s 后复位并停在 0x08000000 的 OpenBootloader（CAN 500 kbit/s、Classic 8 字节帧、握手 ID 0x128；不会再自动跳回 App）。与串口菜单的 'b' 同义，用于 CAN OTA；只擦写 app 区（0x08008000 起）时配置/零点/标定全部保留。进不去（app 区已写坏）时让 CAN 工具循环发 SYNC 帧再上电，200 ms 窗口内握手成功同样能停在 bootloader 里 |

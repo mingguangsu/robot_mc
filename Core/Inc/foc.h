@@ -21,6 +21,8 @@
 #define FAULT_UV		(1<<4)		// bus undervoltage (config.vbus_uv_trip, gate drive only)
 #define FAULT_FET_OT	(1<<5)		// MOS/FET over-temperature (config.fet_temp_*)
 #define FAULT_MOT_OT	(1<<6)		// motor over-temperature (config.mot_temp_*)
+#define FAULT_STALL		(1<<7)		// stall / jam: commanded motion but no movement at current limit
+#define FAULT_OVERLOAD	(1<<8)		// winding thermal overload (I2t model, config.overload_*)
 
 /* Control law selection for MOTOR_MODE (motion.c).  The default is the
  * impedance law that MIT / legacy / torque / current frames have always used;
@@ -43,6 +45,7 @@
 #define INPUT_MODE_TORQUE_RAMP	6	// 阻抗模式的 t_ff 按 config.torque_ramp_rate 斜坡
 #define INPUT_MODE_MIRROR		7	// 不支持
 #define INPUT_MODE_TUNING		8	// 不支持
+#define INPUT_MODE_SCURVE		10
 #define INPUT_MODE_MIT			9	// 等同 PASSTHROUGH（我们的阻抗律本来就是 MIT 语义）
 
 /* 惯量标定（action.measure_inertia）的阶段。非 0 时 motion_control() 独占控制权，
@@ -113,6 +116,8 @@ typedef struct{
     float p_elec;                                           // 估算电功率（W，见 commutate）
     float mech_power;                                       // 机械功率（W）：输出端转矩 × 输出轴角速度
     float temp_i_lim;                                        // 温度降流 + 转矩上限后的电流上限（A，debug）
+    float i_overload_cap;                                    // 过载热 fold-back 后的电流上限（A，主循环 overload_poll 写；关闭时 = I_MAX）
+    float i_lim_base;                                        // 温度/转矩限幅后的瞬时上限（A，热 fold-back 之前；overload_poll 用它做插值起点）
     uint16_t uv_cycles;                                     // 欠压去抖计数（控制周期）
 
     /* ---- 速度环 / 位置环（motion.c；CTRL_IMPEDANCE 下不用这些字段）----
@@ -147,6 +152,7 @@ typedef struct{
      * POS_FILTER / TRAP_TRAJ 产生 (位置, 速度) 设定给位置环跟踪；
      * TORQUE_RAMP 在阻抗模式下给 t_ff 限斜率。切模式时由 motion_seed() 对齐。 */
     uint8_t input_mode_prev;                                // 上一拍的 INPUT_MODE_x（检测模式切换）
+    ml_scurve_t pos_scurve;
     ml_trap_t pos_trap;                                     // TRAP_TRAJ 规划器
     ml_posf_t pos_filter;                                   // POS_FILTER 滤波状态
     float t_ff_slew;                                        // TORQUE_RAMP 斜坡后的 t_ff（N·m）

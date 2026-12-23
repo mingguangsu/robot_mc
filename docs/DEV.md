@@ -2783,3 +2783,10 @@ python tools/flash_jlink.py --bin build/motorcontrol.bin   # GNU 构建产物也
 - **Flash 分区**变化 → 必须重新验证 bootloader 契约。
 
 每次变化同步更新 [README](README.md) 的版本矩阵和本文档对应章节。
+
+
+## HPM 1.1.5 集成说明
+
+S 曲线规划位于 `motion_law.h`，由 `motion.c` 在位置环分频周期调用；重新规划的最坏 ISR 时间需实机验证。堵转和绕组热过载的判据位于 `stall_law.h` 与 `overload_law.h`，主循环通过 `run_fsm_slow()` 按毫秒节流执行。过载降流位于 `commutate()` 的温度及转矩限幅之后。故障通过原 FSM 关闭驱动。
+
+`make check` 同时校验参数生成及 HPM 工程契约，包括 SES 源文件、ISR 调用顺序、Flash 所有权和配置页布局、主机测试入口、文档链接及版本一致性。死区补偿研究见 [独立文档](research/deadtime_compensation.md)，其中台架数据来自上游 N32。
