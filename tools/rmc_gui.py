@@ -1,6 +1,7 @@
 """Standalone Windows bench GUI backed by the installed robotmc package."""
 
 import argparse
+import ctypes
 import json
 import math
 import os
@@ -295,8 +296,21 @@ class LinkWorker(threading.Thread):
     def write(self, name, value, verify=False):
         return self.device.write(name, value, verify=verify)
 
+    def set_motion(self, motion):
+        # Windows execution state belongs to the calling thread. Only LinkWorker
+        # changes it, on motion transitions, never on each command refresh.
+        was_running = self.motion is not None
+        self.motion = motion
+        running = motion is not None
+        if os.name == "nt" and running != was_running:
+            es_continuous = 0x80000000
+            es_system_required = 0x00000001  # Leave display sleep enabled.
+            flags = es_continuous | (es_system_required if running else 0)
+            if not ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(flags)):
+                self.emit("message", "Windows 防休眠请求失败，请检查电脑电源设置")
+
     def idle(self, force=False):
-        self.motion = None
+        self.set_motion(None)
         if not self.device or (not force and not self.owned_gate and self.original_timeout is None):
             return
         if force or self.read("telemetry.gate_drive"):
@@ -328,7 +342,7 @@ class LinkWorker(threading.Thread):
                 except Exception as exc:
                     self.emit("message", f"关闭连接失败：{exc}")
         self.device = None
-        self.motion = None
+        self.set_motion(None)
         self.owned_gate = False
         self.original_timeout = None
         self.samples.clear()
@@ -411,7 +425,7 @@ class LinkWorker(threading.Thread):
         if self.motion:
             if motion.capture_position:
                 motion.target = self.read("telemetry.position")
-            self.motion = motion
+            self.set_motion(motion)
             self.next_send = 0.0
             return
 
@@ -442,9 +456,9 @@ class LinkWorker(threading.Thread):
             self.write("command.kd", motion.kd)
             self.write("command.kp", motion.kp)
         self.write("command.mode", motion.wire_mode)
-        self.motion = motion
         self.last_sent = self.next_send = time.monotonic()
         self.emit("message", f"给定已下发，驱动超时 {lease_ms} ms")
+        self.set_motion(motion)
 
     def prepare_iq_motion(self, motion):
         if self.motion:
@@ -618,7 +632,7 @@ class LinkWorker(threading.Thread):
         ):
             # Fault protection in the firmware already shuts off the gate.
             # Keep latched faults visible until the user explicitly clears them.
-            self.motion = None
+            self.set_motion(None)
             if name == "command.mode" or (name == "telemetry.gate_drive"
                                             and not self.samples.get("telemetry.fault")):
                 if not self.read("telemetry.fault"):
