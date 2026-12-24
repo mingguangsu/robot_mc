@@ -10,7 +10,7 @@
   <FrameBufferWindow width="0" keepAspectRatio="0" zoomToFitWindow="0" showGrid="0" addressSpace="" format="0" height="0" autoEvaluate="0" scaleFactor="1" refreshPeriod="0" name="hpm_mctrl - hpm6e00evk_Release" addressText="" accessByDisplayWidth="0"/>
  </FrameBuffer>
  <Memory1>
-  <MemoryWindow addressSpace="" dataSize="1" autoEvaluate="0" viewMode="0" viewType="4" addressOrder="0" columnsText="" refreshPeriod="0" name="hpm_mctrl - hpm6e00evk_Debug" sizeText="" addressText=""/>
+  <MemoryWindow addressSpace="" dataSize="1" autoEvaluate="0" viewMode="0" viewType="4" addressOrder="0" columnsText="" refreshPeriod="0" name="hpm_mctrl - hpm6e00evk_Debug" sizeText="" addressText="&amp;cal_en"/>
   <MemoryWindow addressSpace="" dataSize="1" autoEvaluate="0" viewMode="0" viewType="4" addressOrder="0" columnsText="" refreshPeriod="0" name="hpm_mctrl - hpm6e00evk_Release" sizeText="" addressText=""/>
  </Memory1>
  <Memory2>
@@ -31,6 +31,11 @@
   <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;application"/>
   <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;foc_driver"/>
   <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc"/>
+  <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc;HPM6E00"/>
+  <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc;HPM6E00;HPM6E80"/>
+  <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc;HPM6E00;HPM6E80;boot"/>
+  <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc;HPM6E00;HPM6E80;toolchains"/>
+  <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;soc;HPM6E00;HPM6E80;toolchains;segger"/>
   <ProjectSessionItem path="hpm_mctrl;hpm_mctrl - hpm6e00evk;utils"/>
  </Project>
  <Register1>
@@ -77,6 +82,7 @@
    <Watchpoint expression="reg" name="reg" radix="-1" linenumber="65" filename="../../foc_driver/drv_spi.c"/>
    <Watchpoint expression="mt6835_dma_errors" name="mt6835_dma_errors" radix="-1" linenumber="287" filename="../../foc_driver/drv_spi.c"/>
    <Watchpoint expression="cal_en" name="cal_en" radix="10" linenumber="107" filename="../../../../Core/Src/main.c"/>
+   <Watchpoint expression="mt6835_bandwidth_readback" name="mt6835_bandwidth_readback" radix="10" linenumber="49" filename="../../foc_driver/drv_spi.c"/>
   </Watches>
  </Watch1>
  <Watch2>
@@ -90,28 +96,35 @@
  </Watch4>
  <Files>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="0" useTextEdit="1" path="../../communication/cantp.c" left="0" top="69" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="17" y="65" useTextEdit="1" path="../../communication/can.c" left="0" top="6" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="200" useTextEdit="1" path="../../foc_driver/drv_adc.c" left="0" top="153" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="75" y="250" useTextEdit="1" path="../../foc_driver/drv_spi.c" left="0" top="243" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="1" y="210" useTextEdit="1" path="../../foc_driver/drv_pwm.c" left="0" selected="1" top="186" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="109" useTextEdit="1" path="../../../../Core/Src/main.c" left="0" top="83" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="17" y="65" useTextEdit="1" path="../../communication/can.c" left="0" top="30" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="53" y="175" useTextEdit="1" path="../../foc_driver/drv_adc.c" left="0" top="156" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="41" y="56" useTextEdit="1" path="../../foc_driver/drv_spi.c" left="0" top="18" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="19" useTextEdit="1" path="../../foc_driver/drv_pwm.c" left="0" top="0" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="29" y="97" useTextEdit="1" path="../../../../Core/Src/main.c" left="0" top="66" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="0" useTextEdit="1" path="../../../../Core/Src/scope.c" left="0" top="69" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="855" useTextEdit="1" path="../../../../Core/Src/fsm.c" left="0" top="831" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="21" y="414" useTextEdit="1" path="../../../../Core/Src/foc.c" left="0" top="497" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="197" useTextEdit="1" path="../../../../Core/Inc/timing.h" left="0" top="37" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="53" useTextEdit="1" path="../../../../Core/Src/fsm.c" left="0" top="29" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="2" y="361" useTextEdit="1" path="../../../../Core/Src/foc.c" left="0" top="329" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="197" useTextEdit="1" path="../../../../Core/Inc/timing.h" left="0" top="157" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="510" useTextEdit="1" path="../../hpm_sdk/drivers/src/hpm_adc16_drv.c" left="0" top="495" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="1060" useTextEdit="1" path="../../../../Core/Src/can_cyberbeast.c" left="0" top="1036" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="1060" useTextEdit="1" path="../../../../Core/Src/can_cyberbeast.c" left="0" top="1025" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="71" useTextEdit="1" path="../../hpm_sdk/drivers/inc/hpm_dmav2_drv.h" left="0" top="51" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="5" y="103" useTextEdit="1" path="../../foc_driver/drv_can.c" left="0" top="33" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="50" y="60" useTextEdit="1" path="../../../../Core/Src/calibration.c" left="0" top="39" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="8" y="9" useTextEdit="1" path="../../foc_driver/drv_pin.h" left="0" top="1" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="53" useTextEdit="1" path="../../../../Core/Src/calibration.c" left="0" top="39" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="8" y="10" useTextEdit="1" path="../../foc_driver/drv_pin.h" left="0" top="1" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="8" y="17" useTextEdit="1" path="../../../../Core/Inc/foc.h" left="0" top="0" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="81" useTextEdit="1" path="../../../../Core/Inc/hw_config.h" left="0" top="12" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="20" y="137" useTextEdit="1" path="../../foc_driver/drv_vofa.c" left="0" top="87" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="8" y="43" useTextEdit="1" path="../../foc_driver/drv_vofa.h" left="0" top="0" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="59" useTextEdit="1" path="../../../../Core/Src/can_proto.c" left="0" top="11" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="8" y="43" useTextEdit="1" path="../../foc_driver/drv_vofa.h" left="0" top="10" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="59" useTextEdit="1" path="../../../../Core/Src/can_proto.c" left="0" top="26" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="24" y="367" useTextEdit="1" path="../../../../Core/Src/position_sensor.c" left="0" top="343" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="18" useTextEdit="1" path="../../foc_driver/drv_spi.h" left="0" top="0" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="44" y="53" useTextEdit="1" path="../../../../Core/Inc/main.h" left="0" top="18" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="20" y="0" useTextEdit="1" path="../../foc_driver/drv_pin.c" left="0" selected="1" top="0" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="73" useTextEdit="1" path="../../../../Core/Inc/stall_law.h" left="0" top="37" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="95" useTextEdit="1" path="../../hpm_sdk/drivers/inc/hpm_gpio_drv.h" left="0" top="71" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="46" useTextEdit="1" path="../../../../Core/Src/overload.c" left="0" top="0" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="169" useTextEdit="1" path="../../hpm_sdk/soc/HPM6E00/HPM6E80/toolchains/segger/startup.s" left="0" top="146" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="0" useTextEdit="1" path="../../hpm_sdk/soc/HPM6E00/HPM6E80/boot/hpm_bootheader.c" left="0" top="0" codecName="Default"/>
  </Files>
- <EMStudioWindow activeProject="hpm_mctrl - hpm6e00evk" fileDialogDefaultFilter="*" autoConnectTarget="J-Link" buildConfiguration="Debug" sessionSettings="" debugSearchFileMap="" fileDialogInitialDirectory="D:/code/bjb/hq_mc/robot_mc/hpm_mctrl/mctrl/foc_driver" debugSearchPath="" autoConnectCapabilities="3199"/>
+ <EMStudioWindow activeProject="hpm_mctrl - hpm6e00evk" fileDialogDefaultFilter="*" autoConnectTarget="J-Link" buildConfiguration="Debug" sessionSettings="" debugSearchFileMap="" fileDialogInitialDirectory="D:/code/bjb/hq_mc/robot_mc/hpm_mctrl/mctrl/foc_driver" debugSearchPath="" autoConnectCapabilities="4415"/>
 </session>

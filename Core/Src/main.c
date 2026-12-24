@@ -68,6 +68,7 @@ void myprintf(const char *fmt, ...)
 #endif
 }
 
+uint32_t countkk;
 void AdcFocIsr(void)
 {
     led1_on();
@@ -85,6 +86,11 @@ void AdcFocIsr(void)
         }
         return;
     }
+    // countkk++;
+    // if (countkk >= 200000)
+    // {
+    //     gpio_write_pin(CAL0_GPIO, CAL0_PORT, CAL0_PIN, 1);
+    // }
     if (!control_ready) return;
     ISR_TIMING_MARK(ISR_SEG_ADC);
     check_faults(&controller);
@@ -95,9 +101,9 @@ void AdcFocIsr(void)
     ISR_TIMING_MARK(ISR_SEG_FSM);
 #if VOFA_ENABLE
     /* analog_sample swaps logical A/B. Report physical U, V, W. */
-printdata(controller.i_a,
-          controller.i_b,
-          controller.i_c);
+printdata(controller.i_q_des,
+          controller.i_q,
+          controller.i_d);
 #endif
     can_proto_tick();
     can_frame_t frame;
@@ -125,8 +131,6 @@ int main(void)
     comm_encoder.ppairs = PPAIRS;
     if (EN_ENC_LINEARIZATION)
         memcpy(comm_encoder.offset_lut, &ENCODER_LUT, sizeof(comm_encoder.offset_lut));
-    // HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
-    // gpio_set_pin_output(HPM_GPIO0, 0, 29);
     led1_on();
     led2_on();
     pmsm_adc_init();

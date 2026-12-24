@@ -22,7 +22,7 @@ extern "C" {
 #define MT6835_FREQ_MASK            0x70U
 
 #ifndef MT6835_AUTOCAL_RANGE
-#define MT6835_AUTOCAL_RANGE MT6835_CAL_400_800_RPM
+#define MT6835_AUTOCAL_RANGE MT6835_CAL_1600_3200_RPM
 #endif
 
 /* MT6835 Rev.1.3 p.37: higher bandwidth gives faster response and more noise. */
@@ -36,7 +36,7 @@ extern "C" {
 #define MT6835_BW_X128  7U
 
 #ifndef MT6835_BANDWIDTH
-#define MT6835_BANDWIDTH MT6835_BW_X32  /* Factory default */
+#define MT6835_BANDWIDTH MT6835_BW_X1  /* Factory default */
 #endif
 
 #define MT6835_REG_BANDWIDTH 0x011U

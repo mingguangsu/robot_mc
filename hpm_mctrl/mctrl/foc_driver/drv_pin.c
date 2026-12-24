@@ -1,7 +1,7 @@
 #include "drv_pin.h"
 #include "hpm_gpio_drv.h"
 
-volatile int cal_en = 1;
+volatile int cal_en = 0;
 
 int user_pin_init(void)
 {

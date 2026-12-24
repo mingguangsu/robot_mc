@@ -247,7 +247,7 @@ static inline void limit_norm(float *x, float *y, float limit){
 80005770:	06c40593          	add	a1,s0,108
 80005774:	06840513          	add	a0,s0,104
 80005778:	7ffff097          	auipc	ra,0x7ffff
-8000577c:	372080e7          	jalr	882(ra) # 4aea <abc>
+8000577c:	374080e7          	jalr	884(ra) # 4aec <abc>
 
 80005780 <.LVL6>:
 	svm(controller->v_max/OVERMODULATION, controller->v_u, controller->v_v, controller->v_w,
@@ -259,14 +259,14 @@ static inline void limit_norm(float *x, float *y, float limit){
 8000578e:	06040593          	add	a1,s0,96
 80005792:	05c40513          	add	a0,s0,92
 80005796:	7ffff097          	auipc	ra,0x7ffff
-8000579a:	b06080e7          	jalr	-1274(ra) # 429c <svm>
+8000579a:	b08080e7          	jalr	-1272(ra) # 429e <svm>
 
 8000579e <.LVL7>:
 			&controller->dtc_u, &controller->dtc_v, &controller->dtc_w);
 	set_dtc(controller);
 8000579e:	8522                	mv	a0,s0
 800057a0:	7ffff097          	auipc	ra,0x7ffff
-800057a4:	3c4080e7          	jalr	964(ra) # 4b64 <set_dtc>
+800057a4:	3c6080e7          	jalr	966(ra) # 4b66 <set_dtc>
 
 800057a8 <.LVL8>:
 	return overmodulated;
@@ -1041,7 +1041,7 @@ void measure_lr(EncoderStruct *encoder, ControllerStruct *controller, CalStruct 
 80005f80 <.LVL223>:
 80005f80:	d256                	sw	s5,36(sp)
 80005f82:	7ffff097          	auipc	ra,0x7ffff
-80005f86:	960080e7          	jalr	-1696(ra) # 48e2 <dq0>
+80005f86:	962080e7          	jalr	-1694(ra) # 48e4 <dq0>
 
 80005f8a <.LBE355>:
 	t = (float)(loop_count - rl->start_count)*DT;
@@ -3370,7 +3370,7 @@ void motor_can_start(void){
 }
 uint8_t can_active_prot(void){return protocol;}
 80006e52:	012167b7          	lui	a5,0x1216
-80006e56:	3e37c503          	lbu	a0,995(a5) # 12163e3 <protocol>
+80006e56:	3e77c503          	lbu	a0,999(a5) # 12163e7 <protocol>
 80006e5a:	8082                	ret
 
 Disassembly of section .text.can_active_baud:
@@ -3378,7 +3378,7 @@ Disassembly of section .text.can_active_baud:
 80006e5e <can_active_baud>:
 uint32_t can_active_baud(void){return baud;}
 80006e5e:	012167b7          	lui	a5,0x1216
-80006e62:	3c47a503          	lw	a0,964(a5) # 12163c4 <baud>
+80006e62:	3c87a503          	lw	a0,968(a5) # 12163c8 <baud>
 80006e66:	8082                	ret
 
 Disassembly of section .text.can_is_fd:
@@ -3386,7 +3386,7 @@ Disassembly of section .text.can_is_fd:
 80006e86 <can_is_fd>:
 bool can_is_fd(void){return baud > CAN_FD_BAUD_THRESHOLD;}
 80006e86:	012167b7          	lui	a5,0x1216
-80006e8a:	3c47a503          	lw	a0,964(a5) # 12163c4 <baud>
+80006e8a:	3c87a503          	lw	a0,968(a5) # 12163c8 <baud>
 80006e8e:	000f47b7          	lui	a5,0xf4
 80006e92:	24078793          	add	a5,a5,576 # f4240 <__AXI_SRAM_segment_size__+0x74240>
 80006e96:	00a7b533          	sltu	a0,a5,a0
@@ -3396,7 +3396,7 @@ Disassembly of section .text.can_send_frame:
 
 80006ea6 <can_send_frame>:
 80006ea6:	012167b7          	lui	a5,0x1216
-80006eaa:	3c47a303          	lw	t1,964(a5) # 12163c4 <baud>
+80006eaa:	3c87a303          	lw	t1,968(a5) # 12163c8 <baud>
 80006eae:	000f4737          	lui	a4,0xf4
 80006eb2:	24070713          	add	a4,a4,576 # f4240 <__AXI_SRAM_segment_size__+0x74240>
 
@@ -3434,7 +3434,7 @@ Disassembly of section .text.can_send_legacy:
 80006ed6 <can_send_legacy>:
 bool can_is_fd(void){return baud > CAN_FD_BAUD_THRESHOLD;}
 80006ed6:	012167b7          	lui	a5,0x1216
-80006eda:	3c47a603          	lw	a2,964(a5) # 12163c4 <baud>
+80006eda:	3c87a603          	lw	a2,968(a5) # 12163c8 <baud>
 80006ede:	000f46b7          	lui	a3,0xf4
 80006ee2:	24068693          	add	a3,a3,576 # f4240 <__AXI_SRAM_segment_size__+0x74240>
 
@@ -3819,11 +3819,11 @@ static int cb_defer_pop(can_frame_t *f)
     if (cb_defer_head == cb_defer_tail) { return 0; }
 8000e596:	012167b7          	lui	a5,0x1216
 8000e59a:	012166b7          	lui	a3,0x1216
-8000e59e:	4047c703          	lbu	a4,1028(a5) # 1216404 <cb_defer_head>
-8000e5a2:	4036c783          	lbu	a5,1027(a3) # 1216403 <cb_defer_tail>
+8000e59e:	4087c703          	lbu	a4,1032(a5) # 1216408 <cb_defer_head>
+8000e5a2:	4076c783          	lbu	a5,1031(a3) # 1216407 <cb_defer_tail>
 8000e5a6:	06f70163          	beq	a4,a5,8000e608 <.L17>
     *f = cb_defer_ring[cb_defer_tail];
-8000e5aa:	4036c583          	lbu	a1,1027(a3)
+8000e5aa:	4076c583          	lbu	a1,1031(a3)
 8000e5ae:	01216637          	lui	a2,0x1216
 8000e5b2:	ed460613          	add	a2,a2,-300 # 1215ed4 <cb_defer_ring>
 8000e5b6:	20b5e7b3          	sh3add	a5,a1,a1
@@ -3855,10 +3855,10 @@ static int cb_defer_pop(can_frame_t *f)
     *f = cb_defer_ring[cb_defer_tail];
 8000e5f8:	c31c                	sw	a5,0(a4)
     cb_defer_tail = (uint8_t)((cb_defer_tail + 1u) % CB_DEFER_DEPTH);
-8000e5fa:	4036c783          	lbu	a5,1027(a3)
+8000e5fa:	4076c783          	lbu	a5,1031(a3)
 8000e5fe:	0785                	add	a5,a5,1
 8000e600:	8b8d                	and	a5,a5,3
-8000e602:	40f681a3          	sb	a5,1027(a3)
+8000e602:	40f683a3          	sb	a5,1031(a3)
     return 1;
 8000e606:	8082                	ret
 
@@ -3883,21 +3883,21 @@ Disassembly of section .text.cb_init:
 8000e68a:	3a87a703          	lw	a4,936(a5) # 12163a8 <cb_desc_req_seq>
     cb_master_id = 0;
 8000e68e:	012167b7          	lui	a5,0x1216
-8000e692:	3e078e23          	sb	zero,1020(a5) # 12163fc <cb_master_id>
+8000e692:	40078023          	sb	zero,1024(a5) # 1216400 <cb_master_id>
     cb_master_from_bus = 0;
 8000e696:	012167b7          	lui	a5,0x1216
-8000e69a:	3e078ea3          	sb	zero,1021(a5) # 12163fd <cb_master_from_bus>
+8000e69a:	400780a3          	sb	zero,1025(a5) # 1216401 <cb_master_from_bus>
     cb_life = 0;
 8000e69e:	012167b7          	lui	a5,0x1216
-8000e6a2:	3e078f23          	sb	zero,1022(a5) # 12163fe <cb_life>
+8000e6a2:	40078123          	sb	zero,1026(a5) # 1216402 <cb_life>
     cb_mode = CB_MODE_MIT;
 8000e6a6:	4691                	li	a3,4
 8000e6a8:	012167b7          	lui	a5,0x1216
-8000e6ac:	3ed78da3          	sb	a3,1019(a5) # 12163fb <cb_mode>
+8000e6ac:	3ed78fa3          	sb	a3,1023(a5) # 12163ff <cb_mode>
     cb_ctrl_mode = CB_CM_POSITION;
 8000e6b0:	012167b7          	lui	a5,0x1216
 8000e6b4:	468d                	li	a3,3
-8000e6b6:	40d782a3          	sb	a3,1029(a5) # 1216405 <cb_ctrl_mode>
+8000e6b6:	40d784a3          	sb	a3,1033(a5) # 1216409 <cb_ctrl_mode>
     cb_now_ms = 0;
 8000e6ba:	012167b7          	lui	a5,0x1216
 8000e6be:	3a07a023          	sw	zero,928(a5) # 12163a0 <cb_now_ms>
@@ -3906,10 +3906,10 @@ Disassembly of section .text.cb_init:
 8000e6c6:	3a07a223          	sw	zero,932(a5) # 12163a4 <cb_last_hb_ms>
     cb_desc_active = 0;
 8000e6ca:	012167b7          	lui	a5,0x1216
-8000e6ce:	40078123          	sb	zero,1026(a5) # 1216402 <cb_desc_active>
+8000e6ce:	40078323          	sb	zero,1030(a5) # 1216406 <cb_desc_active>
     cb_desc_metadata_sent = 0;
 8000e6d2:	012167b7          	lui	a5,0x1216
-8000e6d6:	40078023          	sb	zero,1024(a5) # 1216400 <cb_desc_metadata_sent>
+8000e6d6:	40078223          	sb	zero,1028(a5) # 1216404 <cb_desc_metadata_sent>
     cb_desc_offset = 0;
 8000e6da:	012167b7          	lui	a5,0x1216
 8000e6de:	3a07a823          	sw	zero,944(a5) # 12163b0 <cb_desc_offset>
@@ -3918,7 +3918,7 @@ Disassembly of section .text.cb_init:
 8000e6e6:	012167b7          	lui	a5,0x1216
 8000e6ea:	1141                	add	sp,sp,-16
     cb_desc_master = 0;
-8000e6ec:	400780a3          	sb	zero,1025(a5) # 1216401 <cb_desc_master>
+8000e6ec:	400782a3          	sb	zero,1029(a5) # 1216405 <cb_desc_master>
 
     memset(&cb_wasm, 0, sizeof(cb_wasm));
 8000e6f0:	4639                	li	a2,14
@@ -4064,7 +4064,7 @@ Disassembly of section .text.cb_tick_1ms:
 8000e7fa:	012167b7          	lui	a5,0x1216
 8000e7fe:	409004b3          	neg	s1,s1
     uint8_t master = cb_master_id ? cb_master_id : ((CAN_MASTER > 0) ? (uint8_t)CAN_MASTER : 1u);
-8000e802:	3fc7ca03          	lbu	s4,1020(a5) # 12163fc <cb_master_id>
+8000e802:	4007ca03          	lbu	s4,1024(a5) # 1216400 <cb_master_id>
     uint8_t frame_len = can_is_fd() ? 19u : 8u;
 8000e806:	98f5                	and	s1,s1,-3
 8000e808:	98dd                	and	s1,s1,-9
@@ -4127,7 +4127,7 @@ Disassembly of section .text.cb_tick_1ms:
 8000e864 <.LVL95>:
     d[0] = (uint8_t)(((cb_life++ & 0x07u) << 5) | (err_flags & 0x1Fu));
 8000e864:	01216737          	lui	a4,0x1216
-8000e868:	3fe74783          	lbu	a5,1022(a4) # 12163fe <cb_life>
+8000e868:	40274783          	lbu	a5,1026(a4) # 1216402 <cb_life>
 
 8000e86c <.LBB441>:
     switch (state.state) {
@@ -4148,7 +4148,7 @@ Disassembly of section .text.cb_tick_1ms:
 8000e87e:	00c96933          	or	s2,s2,a2
 
 8000e882 <.LVL96>:
-8000e882:	3ef70f23          	sb	a5,1022(a4)
+8000e882:	40f70123          	sb	a5,1026(a4)
 8000e886:	01210623          	sb	s2,12(sp)
 
 8000e88a <.LBB446>:
@@ -4336,7 +4336,7 @@ static inline int16_t cb_scale_i16(float value, float scale)
     if (q > 32767) { q = 32767; }
     if (q < -32768) { q = -32768; }
 8000e9b6:	77e1                	lui	a5,0xffff8
-8000e9b8:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x3371>
+8000e9b8:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x336f>
 8000e9ba:	0af567b3          	max	a5,a0,a5
 8000e9be:	0ae7c7b3          	min	a5,a5,a4
 8000e9c2:	6987d793          	rev8	a5,a5
@@ -4512,7 +4512,7 @@ static inline int16_t cb_scale_i16(float value, float scale)
 8000ead6 <.LBE539>:
     if (q < -32768) { q = -32768; }
 8000ead6:	77e1                	lui	a5,0xffff8
-8000ead8:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x3371>
+8000ead8:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x336f>
 8000eada:	0af567b3          	max	a5,a0,a5
 8000eade:	0ae7c7b3          	min	a5,a5,a4
 8000eae2:	6987d793          	rev8	a5,a5
@@ -4598,7 +4598,7 @@ static inline int16_t cb_scale_i16(float value, float scale)
 8000eb52:	77e1                	lui	a5,0xffff8
 8000eb54:	0af56733          	max	a4,a0,a5
 8000eb58:	67a1                	lui	a5,0x8
-8000eb5a:	17fd                	add	a5,a5,-1 # 7fff <__ILM_segment_used_end__+0x3371>
+8000eb5a:	17fd                	add	a5,a5,-1 # 7fff <__ILM_segment_used_end__+0x336f>
 8000eb5c:	0af74733          	min	a4,a4,a5
 
 8000eb60 <.LBB578>:
@@ -4655,7 +4655,7 @@ static inline int16_t cb_scale_i16(float value, float scale)
 
 8000ebb2 <.LVL141>:
 8000ebb2:	6721                	lui	a4,0x8
-8000ebb4:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x3371>
+8000ebb4:	177d                	add	a4,a4,-1 # 7fff <__ILM_segment_used_end__+0x336f>
 
 8000ebb6 <.LBE595>:
     if (q < -32768) { q = -32768; }
@@ -4745,7 +4745,7 @@ static inline int16_t cb_scale_i16(float value, float scale)
 8000ec34 <.L232>:
     d[1] = (uint8_t)(((cb_axis_state_byte() & 0x0Fu) << 4) | (cb_ctrl_mode_now() & 0x0Fu));
 8000ec34:	012167b7          	lui	a5,0x1216
-8000ec38:	4057c783          	lbu	a5,1029(a5) # 1216405 <cb_ctrl_mode>
+8000ec38:	4097c783          	lbu	a5,1033(a5) # 1216409 <cb_ctrl_mode>
 8000ec3c:	8bbd                	and	a5,a5,15
 8000ec3e:	0807e793          	or	a5,a5,128
 
@@ -5010,7 +5010,7 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
     _reboot_cookie = 42;
 8000eddc:	012167b7          	lui	a5,0x1216
 8000ede0:	02a00713          	li	a4,42
-8000ede4:	3ce7a823          	sw	a4,976(a5) # 12163d0 <_reboot_cookie>
+8000ede4:	3ce7aa23          	sw	a4,980(a5) # 12163d4 <_reboot_cookie>
 
 8000ede8 <.LBE946>:
 }
@@ -5283,11 +5283,11 @@ static bool cb_is_broadcast(uint32_t id) { return cb_get_msgtype(id) >= 0x80; }
 8000ef5c:	0c07a223          	sw	zero,196(a5)
     cb_mode = CB_MODE_MIT;
 8000ef60:	012167b7          	lui	a5,0x1216
-8000ef64:	3ee78da3          	sb	a4,1019(a5) # 12163fb <cb_mode>
+8000ef64:	3ee78fa3          	sb	a4,1023(a5) # 12163ff <cb_mode>
     cb_ctrl_mode = CB_CM_POSITION;
 8000ef68:	012167b7          	lui	a5,0x1216
 8000ef6c:	470d                	li	a4,3
-8000ef6e:	40e782a3          	sb	a4,1029(a5) # 1216405 <cb_ctrl_mode>
+8000ef6e:	40e784a3          	sb	a4,1033(a5) # 1216409 <cb_ctrl_mode>
     if (!bcast && (src != 0)) { cb_send_mit_response(src, cb_get_seq(f->id)); }
 8000ef72:	e099                	bnez	s1,8000ef78 <.L439>
 8000ef74:	180992e3          	bnez	s3,8000f8f8 <.L452>
@@ -5456,11 +5456,11 @@ static inline float fast_fmaxf(float x, float y){ return (((x)>(y))?(x):(y)); }
 8000f068:	0c07a223          	sw	zero,196(a5)
     cb_mode = CB_MODE_VELOCITY;
 8000f06c:	012167b7          	lui	a5,0x1216
-8000f070:	3ee78da3          	sb	a4,1019(a5) # 12163fb <cb_mode>
+8000f070:	3ee78fa3          	sb	a4,1023(a5) # 12163ff <cb_mode>
     cb_ctrl_mode = CB_CM_VELOCITY;
 8000f074:	012167b7          	lui	a5,0x1216
 8000f078:	4709                	li	a4,2
-8000f07a:	40e782a3          	sb	a4,1029(a5) # 1216405 <cb_ctrl_mode>
+8000f07a:	40e784a3          	sb	a4,1033(a5) # 1216409 <cb_ctrl_mode>
 
 8000f07e <.LBB1103>:
     if (!cb_is_broadcast(f->id) && (cb_get_source(f->id) != 0)) {
@@ -5732,11 +5732,11 @@ static inline float fast_fmaxf(float x, float y){ return (((x)>(y))?(x):(y)); }
 8000f216:	0c07a223          	sw	zero,196(a5)
     cb_mode = CB_MODE_POSITION;
 8000f21a:	012167b7          	lui	a5,0x1216
-8000f21e:	3ee78da3          	sb	a4,1019(a5) # 12163fb <cb_mode>
+8000f21e:	3ee78fa3          	sb	a4,1023(a5) # 12163ff <cb_mode>
     cb_ctrl_mode = CB_CM_POSITION;
 8000f222:	012167b7          	lui	a5,0x1216
 8000f226:	470d                	li	a4,3
-8000f228:	40e782a3          	sb	a4,1029(a5) # 1216405 <cb_ctrl_mode>
+8000f228:	40e784a3          	sb	a4,1033(a5) # 1216409 <cb_ctrl_mode>
 
 8000f22c <.LBB1062>:
     if (!cb_is_broadcast(f->id) && (cb_get_source(f->id) != 0)) {
@@ -5897,7 +5897,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f2ee:	000406b7          	lui	a3,0x40
 8000f2f2:	00a91713          	sll	a4,s2,0xa
-8000f2f6:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f2f6:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f2fa:	8f75                	and	a4,a4,a3
          | ((uint32_t)src << 2)
 8000f2fc:	078a                	sll	a5,a5,0x2
@@ -5992,7 +5992,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f360:	000406b7          	lui	a3,0x40
 8000f364:	00a91713          	sll	a4,s2,0xa
-8000f368:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f368:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f36c:	8f75                	and	a4,a4,a3
          | ((uint32_t)src << 2)
 8000f36e:	078a                	sll	a5,a5,0x2
@@ -6087,7 +6087,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f3ce:	000406b7          	lui	a3,0x40
 8000f3d2:	00a91713          	sll	a4,s2,0xa
-8000f3d6:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f3d6:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f3da:	8f75                	and	a4,a4,a3
          | ((uint32_t)src << 2)
 8000f3dc:	078a                	sll	a5,a5,0x2
@@ -6237,7 +6237,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
 8000f4ac <.LBB1223>:
          | ((uint32_t)dest << 10)
 8000f4ac:	000406b7          	lui	a3,0x40
-8000f4b0:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f4b0:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f4b4:	07a2                	sll	a5,a5,0x8
 
 8000f4b6 <.LVL363>:
@@ -6391,7 +6391,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f598:	00040637          	lui	a2,0x40
 8000f59c:	00871513          	sll	a0,a4,0x8
-8000f5a0:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f5a0:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f5a4:	8d71                	and	a0,a0,a2
          | (uint32_t)(seq & 0x3);
 8000f5a6:	8b0d                	and	a4,a4,3
@@ -6431,7 +6431,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
 8000f5d4:	fe079563          	bnez	a5,8000edbe <.L247>
     if (!PRE_CALIBRATED) { return; }
 8000f5d8:	012167b7          	lui	a5,0x1216
-8000f5dc:	3e47c783          	lbu	a5,996(a5) # 12163e4 <pre_calibrated_flag>
+8000f5dc:	3e87c783          	lbu	a5,1000(a5) # 12163e8 <pre_calibrated_flag>
 8000f5e0:	fc078f63          	beqz	a5,8000edbe <.L247>
     zero_commands(&controller);
 8000f5e4:	0120b4b7          	lui	s1,0x120b
@@ -6538,7 +6538,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
 8000f68c:	3af72623          	sw	a5,940(a4) # 12163ac <cb_desc_req_offset>
     cb_desc_req_master = cb_get_source(f->id);
 8000f690:	012167b7          	lui	a5,0x1216
-8000f694:	3f378fa3          	sb	s3,1023(a5) # 12163ff <cb_desc_req_master>
+8000f694:	413781a3          	sb	s3,1027(a5) # 1216403 <cb_desc_req_master>
     cb_desc_req_seq++;
 8000f698:	01216737          	lui	a4,0x1216
 8000f69c:	3a872783          	lw	a5,936(a4) # 12163a8 <cb_desc_req_seq>
@@ -6617,7 +6617,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f70a:	00040637          	lui	a2,0x40
 8000f70e:	00a91713          	sll	a4,s2,0xa
-8000f712:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f712:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f716:	8f71                	and	a4,a4,a2
          | (uint32_t)(seq & 0x3);
 8000f718:	8a8d                	and	a3,a3,3
@@ -6720,7 +6720,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
 8000f78a <.LBB1337>:
          | ((uint32_t)dest << 10)
 8000f78a:	000406b7          	lui	a3,0x40
-8000f78e:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f78e:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f792:	00a91713          	sll	a4,s2,0xa
 8000f796:	8f75                	and	a4,a4,a3
          | ((uint32_t)src << 2)
@@ -6804,7 +6804,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f800:	00040637          	lui	a2,0x40
 8000f804:	00a91713          	sll	a4,s2,0xa
-8000f808:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f808:	c0060613          	add	a2,a2,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f80c:	8f71                	and	a4,a4,a2
          | (uint32_t)(seq & 0x3);
 8000f80e:	880d                	and	s0,s0,3
@@ -6933,7 +6933,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000f8b2:	000406b7          	lui	a3,0x40
 8000f8b6:	00a91793          	sll	a5,s2,0xa
-8000f8ba:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000f8ba:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000f8be:	8ff5                	and	a5,a5,a3
          | ((uint32_t)src << 2)
 8000f8c0:	070a                	sll	a4,a4,0x2
@@ -7230,7 +7230,7 @@ static inline float fast_fmaxf(float x, float y){ return (((x)>(y))?(x):(y)); }
 8000fa80 <.LBB1273>:
          | ((uint32_t)dest << 10)
 8000fa80:	00040737          	lui	a4,0x40
-8000fa84:	c0070713          	add	a4,a4,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000fa84:	c0070713          	add	a4,a4,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
 8000fa88:	00a91513          	sll	a0,s2,0xa
 8000fa8c:	8d79                	and	a0,a0,a4
          | ((uint32_t)src << 2)
@@ -7570,7 +7570,7 @@ static uint8_t cb_get_source(uint32_t id)  { return (uint8_t)((id >> 2) & 0xFF);
          | ((uint32_t)dest << 10)
 8000fc72:	000406b7          	lui	a3,0x40
 8000fc76:	00aa1793          	sll	a5,s4,0xa
-8000fc7a:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e20>
+8000fc7a:	c0068693          	add	a3,a3,-1024 # 3fc00 <__FLASH_segment_used_size__+0x18e24>
          | ((uint32_t)src << 2)
 8000fc7e:	070a                	sll	a4,a4,0x2
          | ((uint32_t)dest << 10)
@@ -7668,10 +7668,10 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
 8000fd00:	e9f1                	bnez	a1,8000fdd4 <.L504>
             cb_master_from_bus = 1;
 8000fd02:	4605                	li	a2,1
-8000fd04:	3ec68ea3          	sb	a2,1021(a3) # 12163fd <cb_master_from_bus>
+8000fd04:	40c680a3          	sb	a2,1025(a3) # 1216401 <cb_master_from_bus>
             cb_master_id = src;
 8000fd08:	012166b7          	lui	a3,0x1216
-8000fd0c:	3ef68e23          	sb	a5,1020(a3) # 12163fc <cb_master_id>
+8000fd0c:	40f68023          	sb	a5,1024(a3) # 1216400 <cb_master_id>
 
 8000fd10 <.L503>:
     return (mt == CB_MSG_PARAM_READ) || (mt == CB_MSG_PARAM_WRITE)
@@ -7735,12 +7735,12 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
 8000fd62 <.L505>:
     uint8_t next = (uint8_t)((cb_defer_head + 1u) % CB_DEFER_DEPTH);
 8000fd62:	01216e37          	lui	t3,0x1216
-8000fd66:	404e4703          	lbu	a4,1028(t3) # 1216404 <cb_defer_head>
+8000fd66:	408e4703          	lbu	a4,1032(t3) # 1216408 <cb_defer_head>
 
 8000fd6a <.LVL616>:
     if (next == cb_defer_tail) { cb_defer_dropped++; return; }
 8000fd6a:	012167b7          	lui	a5,0x1216
-8000fd6e:	4037c783          	lbu	a5,1027(a5) # 1216403 <cb_defer_tail>
+8000fd6e:	4077c783          	lbu	a5,1031(a5) # 1216407 <cb_defer_tail>
     uint8_t next = (uint8_t)((cb_defer_head + 1u) % CB_DEFER_DEPTH);
 8000fd72:	0705                	add	a4,a4,1
 8000fd74:	8b0d                	and	a4,a4,3
@@ -7749,7 +7749,7 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
     if (next == cb_defer_tail) { cb_defer_dropped++; return; }
 8000fd76:	06f70763          	beq	a4,a5,8000fde4 <.L525>
     cb_defer_ring[cb_defer_head] = *f;
-8000fd7a:	404e4603          	lbu	a2,1028(t3)
+8000fd7a:	408e4603          	lbu	a2,1032(t3)
 8000fd7e:	012166b7          	lui	a3,0x1216
 8000fd82:	ed468693          	add	a3,a3,-300 # 1215ed4 <cb_defer_ring>
 8000fd86:	8522                	mv	a0,s0
@@ -7783,7 +7783,7 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
 
 8000fdca <.LBB1520>:
     cb_defer_head = next;
-8000fdca:	40ee0223          	sb	a4,1028(t3)
+8000fdca:	40ee0423          	sb	a4,1032(t3)
     cb_defer_ring[cb_defer_head] = *f;
 8000fdce:	c394                	sw	a3,0(a5)
 
@@ -7794,11 +7794,11 @@ static uint8_t cb_get_msgtype(uint32_t id) { return (uint8_t)((id >> 18) & 0xFF)
 
 8000fdd4 <.L504>:
         else if (!cb_master_from_bus) {
-8000fdd4:	3fd6c683          	lbu	a3,1021(a3)
+8000fdd4:	4016c683          	lbu	a3,1025(a3)
 8000fdd8:	fe85                	bnez	a3,8000fd10 <.L503>
             cb_master_id = src;
 8000fdda:	012166b7          	lui	a3,0x1216
-8000fdde:	3ef68e23          	sb	a5,1020(a3) # 12163fc <cb_master_id>
+8000fdde:	40f68023          	sb	a5,1024(a3) # 1216400 <cb_master_id>
 8000fde2:	b73d                	j	8000fd10 <.L503>
 
 8000fde4 <.L525>:
@@ -7837,7 +7837,7 @@ void can_proto_init(void)
     if (can_active_table->init) { can_active_table->init(); }
 8000fe14:	43d8                	lw	a4,4(a5)
 8000fe16:	012166b7          	lui	a3,0x1216
-8000fe1a:	40f6ae23          	sw	a5,1052(a3) # 121641c <can_active_table>
+8000fe1a:	42f6a023          	sw	a5,1056(a3) # 1216420 <can_active_table>
     can_tick_cycles = 0;
 8000fe1e:	012167b7          	lui	a5,0x1216
 8000fe22:	3a07ae23          	sw	zero,956(a5) # 12163bc <can_tick_cycles>
@@ -7858,7 +7858,7 @@ void can_proto_init(void)
     if (can_active_table->init) { can_active_table->init(); }
 8000fe36:	43d8                	lw	a4,4(a5)
 8000fe38:	012166b7          	lui	a3,0x1216
-8000fe3c:	40f6ae23          	sw	a5,1052(a3) # 121641c <can_active_table>
+8000fe3c:	42f6a023          	sw	a5,1056(a3) # 1216420 <can_active_table>
     can_tick_cycles = 0;
 8000fe40:	012167b7          	lui	a5,0x1216
 8000fe44:	3a07ae23          	sw	zero,956(a5) # 12163bc <can_tick_cycles>
@@ -7925,7 +7925,7 @@ void cogging_reset(ControllerStruct *controller)
 80010220:	d8878793          	add	a5,a5,-632 # 120ad88 <cogging_cal>
 	COGGING_VALID = 0;
 80010224:	01216737          	lui	a4,0x1216
-80010228:	3e070ba3          	sb	zero,1015(a4) # 12163f7 <cogging_valid_flag>
+80010228:	3e070da3          	sb	zero,1019(a4) # 12163fb <cogging_valid_flag>
 	controller->cog_ff = 0.0f;
 8001022c:	2ef52027          	fsw	fa5,736(a0)
 	cogging_cal.amp = 0.0f;
@@ -8011,7 +8011,7 @@ float cogging_amplitude(void)
 80010282 <.L391>:
 	if ((cogging_cal.amp <= 0.0f) && COGGING_VALID) {
 80010282:	012167b7          	lui	a5,0x1216
-80010286:	3f77c783          	lbu	a5,1015(a5) # 12163f7 <cogging_valid_flag>
+80010286:	3fb7c783          	lbu	a5,1019(a5) # 12163fb <cogging_valid_flag>
 8001028a:	dbe5                	beqz	a5,8001027a <.L381>
 
 8001028c <.LBB606>:
@@ -8921,7 +8921,7 @@ void mtpa_service(void)
 80010680:	6940                	flw	fs0,20(a0)
 80010682:	01052c87          	flw	fs9,16(a0)
 	ok = (MTPA_EN != 0)
-80010686:	3e87cb03          	lbu	s6,1000(a5) # 12163e8 <mtpa_en_flag>
+80010686:	3ec7cb03          	lbu	s6,1004(a5) # 12163ec <mtpa_en_flag>
 8001068a:	d94a                	sw	s2,176(sp)
 8001068c:	b8a6                	fsd	fs1,112(sp)
 8001068e:	b4ca                	fsd	fs2,104(sp)
@@ -8952,7 +8952,7 @@ void mtpa_service(void)
 	      && (key_imax == I_MAX) && (key_frac == MTPA_ID_FRAC))) {
 		uint8_t g = (uint8_t)(mtpa_tab_gen ^ 1u);
 800106bc:	01216bb7          	lui	s7,0x1216
-800106c0:	3e6bca03          	lbu	s4,998(s7) # 12163e6 <mtpa_tab_gen>
+800106c0:	3eabca03          	lbu	s4,1002(s7) # 12163ea <mtpa_tab_gen>
 		/* 表的上界 = I_MAX 这个电流圆上还能交付的最大 q 指令（SPM 等价）= I_MAX·g。
 		 * 顶端几格落入 ml_mtpa_split() 的饱和分支（圆上最优点，恒定）。
 		 * 表只锚在**配置**的 I_MAX 上；实际电流上限（温度降流/转矩限幅）更小时，
@@ -9124,7 +9124,7 @@ static inline float ml_mtpa_iq_cmd_at_limit(float lambda, float dL, float i_max,
 800107b2:	50fa                	lw	ra,188(sp)
 		mtpa_ready = 0;
 800107b4:	012167b7          	lui	a5,0x1216
-800107b8:	3e0783a3          	sb	zero,999(a5) # 12163e7 <mtpa_ready>
+800107b8:	3e0785a3          	sb	zero,1003(a5) # 12163eb <mtpa_ready>
 }
 800107bc:	6129                	add	sp,sp,192
 800107be:	8082                	ret
@@ -9200,7 +9200,7 @@ static inline float ml_mtpa_gain_at_limit(float lambda, float dL, float i_max, f
 8001083c <.LBE370>:
 		uint8_t g = (uint8_t)(mtpa_tab_gen ^ 1u);
 8001083c:	01216bb7          	lui	s7,0x1216
-80010840:	3e6bca03          	lbu	s4,998(s7) # 12163e6 <mtpa_tab_gen>
+80010840:	3eabca03          	lbu	s4,1002(s7) # 12163ea <mtpa_tab_gen>
 
 80010844 <.LBB371>:
 80010844:	a1a797d3          	flt.s	a5,fa5,fs10
@@ -9715,7 +9715,7 @@ static inline float ml_mtpa_gain_at_limit(float lambda, float dL, float i_max, f
 80010b2c:	2b26                	fld	fs6,72(sp)
 80010b2e:	2b86                	fld	fs7,64(sp)
 80010b30:	3c62                	fld	fs8,56(sp)
-80010b32:	3f4b8323          	sb	s4,998(s7)
+80010b32:	3f4b8523          	sb	s4,1002(s7)
 
 80010b36 <.L169>:
 	mtpa_lambda_f = c->lambda;
@@ -9730,10 +9730,10 @@ static inline float ml_mtpa_gain_at_limit(float lambda, float dL, float i_max, f
 80010b4a:	50fa                	lw	ra,188(sp)
 	mtpa_ready = (uint8_t)ok;
 80010b4c:	012167b7          	lui	a5,0x1216
-80010b50:	3f6783a3          	sb	s6,999(a5) # 12163e7 <mtpa_ready>
+80010b50:	3f6785a3          	sb	s6,1003(a5) # 12163eb <mtpa_ready>
 	mtpa_peak_in = -1.0f;		/* 参数/开关变了：让 i_q_peak 的缓存失效 */
 80010b54:	012167b7          	lui	a5,0x1216
-80010b58:	40f7a827          	fsw	fa5,1040(a5) # 1216410 <mtpa_peak_in>
+80010b58:	40f7aa27          	fsw	fa5,1044(a5) # 1216414 <mtpa_peak_in>
 80010b5c:	54da                	lw	s1,180(sp)
 80010b5e:	594a                	lw	s2,176(sp)
 
@@ -9896,7 +9896,7 @@ static inline float ml_mtpa_gain_at_limit(float lambda, float dL, float i_max, f
 80010c72 <.LBB408>:
 		uint8_t g = (uint8_t)(mtpa_tab_gen ^ 1u);
 80010c72:	01216bb7          	lui	s7,0x1216
-80010c76:	3e6bca03          	lbu	s4,998(s7) # 12163e6 <mtpa_tab_gen>
+80010c76:	3eabca03          	lbu	s4,1002(s7) # 12163ea <mtpa_tab_gen>
 		float gs = ml_mtpa_gain_at_limit(c->lambda, c->dL, I_MAX, MTPA_ID_FRAC);
 80010c7a:	21ad09d3          	fmv.s	fs3,fs10
 
@@ -10020,7 +10020,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 		controller->theta_mech = encoder->angle_multiturn/GR;
 80010d52:	64dc                	flw	fa5,12(s1)
         angle_est = fmodf(controller->theta_elec, TWO_PI_F);
-80010d54:	3c07a427          	fsw	ft0,968(a5) # 12163c8 <angle_est>
+80010d54:	3c07a627          	fsw	ft0,972(a5) # 12163cc <angle_est>
 
        /// Commutation  ///
        dq0(controller->theta_elec, controller->i_a, controller->i_b, controller->i_c, &controller->i_d, &controller->i_q);    //dq0 transform on currents - 3.8 us
@@ -10038,7 +10038,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 80010d72:	f85c                	fsw	fa5,52(s0)
        dq0(controller->theta_elec, controller->i_a, controller->i_b, controller->i_c, &controller->i_d, &controller->i_q);    //dq0 transform on currents - 3.8 us
 80010d74:	7fff4097          	auipc	ra,0x7fff4
-80010d78:	b6e080e7          	jalr	-1170(ra) # 48e2 <dq0>
+80010d78:	b70080e7          	jalr	-1168(ra) # 48e4 <dq0>
 
 80010d7c <.LVL520>:
 
@@ -10161,7 +10161,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 80010e16:	78e57543          	fmadd.s	fa0,fa0,fa4,fa5
 80010e1a:	06840513          	add	a0,s0,104
 80010e1e:	7fff4097          	auipc	ra,0x7fff4
-80010e22:	ccc080e7          	jalr	-820(ra) # 4aea <abc>
+80010e22:	cce080e7          	jalr	-818(ra) # 4aec <abc>
 
 80010e26 <.LVL524>:
        /* bus-derived scale, i.e. v_max without the over-modulation factor (see svm()) */
@@ -10174,7 +10174,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 80010e34:	06040593          	add	a1,s0,96
 80010e38:	05c40513          	add	a0,s0,92
 80010e3c:	7fff3097          	auipc	ra,0x7fff3
-80010e40:	460080e7          	jalr	1120(ra) # 429c <svm>
+80010e40:	462080e7          	jalr	1122(ra) # 429e <svm>
 
 80010e44 <.LBB833>:
 	if(PHASE_ORDER){
@@ -10208,7 +10208,7 @@ void commutate_open_loop(ControllerStruct *controller, EncoderStruct *encoder)
 80010e66:	209485d3          	fmv.s	fa1,fs1
 80010e6a:	20840553          	fmv.s	fa0,fs0
 80010e6e:	7fff4097          	auipc	ra,0x7fff4
-80010e72:	b7a080e7          	jalr	-1158(ra) # 49e8 <motor_pwm_write>
+80010e72:	b7c080e7          	jalr	-1156(ra) # 49ea <motor_pwm_write>
 
 80010e76 <.LBB835>:
 static inline float fmaxf3(float x, float y, float z){ return (x > y ? (x > z ? x : z) : (y > z ? y : z)); }
@@ -10603,7 +10603,7 @@ Disassembly of section .text.update_fsm:
 					_reboot_cookie = 0xDEADBEEF;
 80011046:	eef78793          	add	a5,a5,-273 # deadbeef <__FLASH_segment_end__+0x5e6dfeef>
 8001104a:	01216737          	lui	a4,0x1216
-8001104e:	3cf72823          	sw	a5,976(a4) # 12163d0 <_reboot_cookie>
+8001104e:	3cf72a23          	sw	a5,980(a4) # 12163d4 <_reboot_cookie>
  }
 80011052:	0141                	add	sp,sp,16
 					motor_reset();
@@ -10950,7 +10950,7 @@ Disassembly of section .text.process_user_input:
 	 int ok;
 	 motor_watchdog_feed();
 80011324:	7fff4097          	auipc	ra,0x7fff4
-80011328:	94a080e7          	jalr	-1718(ra) # 4c6e <motor_watchdog_feed>
+80011328:	94c080e7          	jalr	-1716(ra) # 4c70 <motor_watchdog_feed>
 
 8001132c <.LVL110>:
 	 ok = preference_writer_save(&prefs);
@@ -10965,7 +10965,7 @@ Disassembly of section .text.process_user_input:
 	 }
 	 motor_watchdog_feed();
 8001133c:	7fff4097          	auipc	ra,0x7fff4
-80011340:	932080e7          	jalr	-1742(ra) # 4c6e <motor_watchdog_feed>
+80011340:	934080e7          	jalr	-1740(ra) # 4c70 <motor_watchdog_feed>
 
 80011344 <.LBE35>:
 	 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -11464,7 +11464,7 @@ Disassembly of section .text.process_user_input:
 800116a4 <.LVL168>:
 	 motor_watchdog_feed();
 800116a4:	7fff3097          	auipc	ra,0x7fff3
-800116a8:	5ca080e7          	jalr	1482(ra) # 4c6e <motor_watchdog_feed>
+800116a8:	5cc080e7          	jalr	1484(ra) # 4c70 <motor_watchdog_feed>
 
 800116ac <.LBE38>:
 	 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -12323,7 +12323,7 @@ int ps_dual_gear_read(EncoderStruct * encoder){
 	p.t_sec = GEAR_TEETH_SEC;
 80011b02:	238aa403          	lw	s0,568(s5)
 	p.reversed = GEAR_SEC_REVERSED ? 1 : 0;
-80011b06:	3f17cb03          	lbu	s6,1009(a5) # 12163f1 <gear_sec_reversed_flag>
+80011b06:	3f57cb03          	lbu	s6,1013(a5) # 12163f5 <gear_sec_reversed_flag>
 
 80011b0a <.LBB378>:
 	if(p->t_first <= 0 || p->t_sec <= 0){return 0;}
@@ -12357,7 +12357,7 @@ int ps_dual_gear_read(EncoderStruct * encoder){
 80011b32 <.LBE381>:
 	if(!GEAR_REF_VALID){return -2;}
 80011b32:	012167b7          	lui	a5,0x1216
-80011b36:	3f27c783          	lbu	a5,1010(a5) # 12163f2 <gear_ref_valid_flag>
+80011b36:	3f67c783          	lbu	a5,1014(a5) # 12163f6 <gear_ref_valid_flag>
 80011b3a:	22078763          	beqz	a5,80011d68 <.L182>
 
 80011b3e <.LBB382>:
@@ -12376,7 +12376,7 @@ int ps_dual_gear_read(EncoderStruct * encoder){
 
 80011b4a <.LBB388>:
 80011b4a:	7fff3097          	auipc	ra,0x7fff3
-80011b4e:	95c080e7          	jalr	-1700(ra) # 44a6 <motor_encoder_read>
+80011b4e:	95e080e7          	jalr	-1698(ra) # 44a8 <motor_encoder_read>
 
 80011b52 <.LVL281>:
 80011b52:	87aa                	mv	a5,a0
@@ -12811,7 +12811,7 @@ int ps_dual_gear_capture(EncoderStruct * encoder){
 	p.t_sec = GEAR_TEETH_SEC;
 80011d88:	2389a703          	lw	a4,568(s3)
 	p.reversed = GEAR_SEC_REVERSED ? 1 : 0;
-80011d8c:	3f16ca03          	lbu	s4,1009(a3) # 12163f1 <gear_sec_reversed_flag>
+80011d8c:	3f56ca03          	lbu	s4,1013(a3) # 12163f5 <gear_sec_reversed_flag>
 
 80011d90 <.LBB471>:
 	if(p->t_first <= 0 || p->t_sec <= 0){return 0;}
@@ -12840,7 +12840,7 @@ int ps_dual_gear_capture(EncoderStruct * encoder){
 	if((encoder->turns > 30000) || (encoder->turns < -30000)){return -1;}
 80011daa:	5458                	lw	a4,44(s0)
 80011dac:	669d                	lui	a3,0x7
-80011dae:	53068693          	add	a3,a3,1328 # 7530 <__ILM_segment_used_end__+0x28a2>
+80011dae:	53068693          	add	a3,a3,1328 # 7530 <__ILM_segment_used_end__+0x28a0>
 80011db2:	67bd                	lui	a5,0xf
 80011db4:	9736                	add	a4,a4,a3
 80011db6:	a6078793          	add	a5,a5,-1440 # ea60 <__AHB_SRAM_segment_size__+0x6a60>
@@ -12862,7 +12862,7 @@ int ps_dual_gear_capture(EncoderStruct * encoder){
 
 80011dca <.LBB480>:
 80011dca:	7fff2097          	auipc	ra,0x7fff2
-80011dce:	6dc080e7          	jalr	1756(ra) # 44a6 <motor_encoder_read>
+80011dce:	6de080e7          	jalr	1758(ra) # 44a8 <motor_encoder_read>
 
 80011dd2 <.LVL349>:
 80011dd2:	84aa                	mv	s1,a0
@@ -12984,7 +12984,7 @@ int ps_dual_gear_capture(EncoderStruct * encoder){
 	GEAR_REF_VALID = 1;
 80011e74:	012167b7          	lui	a5,0x1216
 80011e78:	4705                	li	a4,1
-80011e7a:	3ee78923          	sb	a4,1010(a5) # 12163f2 <gear_ref_valid_flag>
+80011e7a:	3ee78b23          	sb	a4,1014(a5) # 12163f6 <gear_ref_valid_flag>
 	return 0;
 80011e7e:	4501                	li	a0,0
 	sec_encoder.abs_turns = (float)encoder->turns + (float)encoder->count_wrapped / (float)ENC_CPR;
@@ -13046,7 +13046,7 @@ Disassembly of section .text.ps_dual_gear_restore:
 
 	if(!GEAR_REF_VALID){return 1;}			/* 没标定过：保持原行为（上电位置从 0 附近开始） */
 80011eb6:	012167b7          	lui	a5,0x1216
-80011eba:	3f27c783          	lbu	a5,1010(a5) # 12163f2 <gear_ref_valid_flag>
+80011eba:	3f67c783          	lbu	a5,1014(a5) # 12163f6 <gear_ref_valid_flag>
 int ps_dual_gear_restore(EncoderStruct * encoder){
 80011ebe:	7159                	add	sp,sp,-112
 80011ec0:	d686                	sw	ra,108(sp)
@@ -13069,7 +13069,7 @@ int ps_dual_gear_restore(EncoderStruct * encoder){
 80011ede:	c8da                	sw	s6,80(sp)
 
 80011ee0 <.LBB539>:
-80011ee0:	3f17cb03          	lbu	s6,1009(a5) # 12163f1 <gear_sec_reversed_flag>
+80011ee0:	3f57cb03          	lbu	s6,1013(a5) # 12163f5 <gear_sec_reversed_flag>
 
 80011ee4 <.LBB540>:
 	p = ps_dg_params();
@@ -13137,7 +13137,7 @@ int ps_dual_gear_restore(EncoderStruct * encoder){
 
 80011f3a <.LBB552>:
 80011f3a:	7fff2097          	auipc	ra,0x7fff2
-80011f3e:	56c080e7          	jalr	1388(ra) # 44a6 <motor_encoder_read>
+80011f3e:	56e080e7          	jalr	1390(ra) # 44a8 <motor_encoder_read>
 
 80011f42 <.LVL379>:
 80011f42:	8a2a                	mv	s4,a0
@@ -13530,7 +13530,7 @@ int ps_dual_gear_restore(EncoderStruct * encoder){
 	ps_finish_sample(encoder, dt);
 80012166:	d481a507          	flw	fa0,-696(gp) # 80005070 <.Lmerged_single+0x2c>
 8001216a:	7fff1097          	auipc	ra,0x7fff1
-8001216e:	1c2080e7          	jalr	450(ra) # 332c <ps_finish_sample>
+8001216e:	1c4080e7          	jalr	452(ra) # 332e <ps_finish_sample>
 
 80012172 <.LVL431>:
 }
@@ -13648,7 +13648,7 @@ void ps_set_m_zero(int32_t v){
 80012202:	4e81                	li	t4,0
 
 80012204 <.LBE622>:
-80012204:	53078793          	add	a5,a5,1328 # 7530 <__ILM_segment_used_end__+0x28a2>
+80012204:	53078793          	add	a5,a5,1328 # 7530 <__ILM_segment_used_end__+0x28a0>
 80012208:	663d                	lui	a2,0xf
 	comm_encoder.count_head = 0;
 8001220a:	08068223          	sb	zero,132(a3)
@@ -13731,7 +13731,7 @@ void ps_set_m_zero(int32_t v){
 8001228e <.LVL445>:
 		GEAR_REF_VALID = 0;		/* 多圈计数装不下这个位移，参考作废（重新 capture） */
 8001228e:	012167b7          	lui	a5,0x1216
-80012292:	3e078923          	sb	zero,1010(a5) # 12163f2 <gear_ref_valid_flag>
+80012292:	3e078b23          	sb	zero,1014(a5) # 12163f6 <gear_ref_valid_flag>
 }
 80012296:	40b2                	lw	ra,12(sp)
 		GEAR_ZERO_COUNT = 0;
@@ -13852,7 +13852,7 @@ int preference_writer_erase(PreferenceWriter *pr)
 80012314 <.LVL84>:
         motor_watchdog_feed();
 80012314:	7fff3097          	auipc	ra,0x7fff3
-80012318:	95a080e7          	jalr	-1702(ra) # 4c6e <motor_watchdog_feed>
+80012318:	95c080e7          	jalr	-1700(ra) # 4c70 <motor_watchdog_feed>
 
 8001231c <.LBB62>:
 8001231c:	014ca783          	lw	a5,20(s9)
@@ -13887,7 +13887,7 @@ int preference_writer_erase(PreferenceWriter *pr)
 80012348 <.LVL91>:
         motor_watchdog_feed();
 80012348:	7fff3097          	auipc	ra,0x7fff3
-8001234c:	926080e7          	jalr	-1754(ra) # 4c6e <motor_watchdog_feed>
+8001234c:	928080e7          	jalr	-1752(ra) # 4c70 <motor_watchdog_feed>
 
 80012350 <.LBB63>:
         for (unsigned i = 0; ok && i < PREFS_PAGE_SIZE / sizeof(uint32_t); ++i) {
@@ -15231,14 +15231,14 @@ void config_apply_defaults(void){
 800129d4:	09342c27          	fsw	fs3,152(s0)
 	FET_TEMP_EN = 1;
 800129d8:	012166b7          	lui	a3,0x1216
-800129dc:	3f268a23          	sb	s2,1012(a3) # 12163f4 <fet_temp_en_flag>
+800129dc:	3f268c23          	sb	s2,1016(a3) # 12163f8 <fet_temp_en_flag>
 	FET_TEMP_HI = 95.0f;
 800129e0:	0ae42027          	fsw	fa4,160(s0)
 	FET_TEMP_LO = 75.0f;
 800129e4:	08d42e27          	fsw	fa3,156(s0)
 	MOT_TEMP_EN = 1;
 800129e8:	012166b7          	lui	a3,0x1216
-800129ec:	3f2684a3          	sb	s2,1001(a3) # 12163e9 <mot_temp_en_flag>
+800129ec:	3f2686a3          	sb	s2,1005(a3) # 12163ed <mot_temp_en_flag>
 	MOT_TEMP_LO = 75.0f;
 	MOT_TEMP_HI = 95.0f;
 800129f0:	0ae42427          	fsw	fa4,168(s0)
@@ -15246,7 +15246,7 @@ void config_apply_defaults(void){
 800129f4:	0ad42227          	fsw	fa3,164(s0)
 	PRE_CALIBRATED = 0;
 800129f8:	012166b7          	lui	a3,0x1216
-800129fc:	3e068223          	sb	zero,996(a3) # 12163e4 <pre_calibrated_flag>
+800129fc:	3e068423          	sb	zero,1000(a3) # 12163e8 <pre_calibrated_flag>
 	DECEL_LIMIT = 200.0f;
 80012a00:	0af42a27          	fsw	fa5,180(s0)
 	INPUT_MODE = 2;
@@ -15276,10 +15276,10 @@ void config_apply_defaults(void){
 80012a36:	2404a023          	sw	zero,576(s1)
 	GEAR_REF_VALID = 0;
 80012a3a:	012167b7          	lui	a5,0x1216
-80012a3e:	3e078923          	sb	zero,1010(a5) # 12163f2 <gear_ref_valid_flag>
+80012a3e:	3e078b23          	sb	zero,1014(a5) # 12163f6 <gear_ref_valid_flag>
 	GEAR_SEC_REVERSED = 1;
 80012a42:	012167b7          	lui	a5,0x1216
-80012a46:	3f2788a3          	sb	s2,1009(a5) # 12163f1 <gear_sec_reversed_flag>
+80012a46:	3f278aa3          	sb	s2,1013(a5) # 12163f5 <gear_sec_reversed_flag>
 	VEL_RAMP_RATE = 0.0f;
 80012a4a:	0a842e27          	fsw	fs0,188(s0)
 	TRAP_VEL_LIMIT = 0.0f;
@@ -15290,10 +15290,10 @@ void config_apply_defaults(void){
 80012a56:	0c842427          	fsw	fs0,200(s0)
 	COGGING_EN = 0;
 80012a5a:	012167b7          	lui	a5,0x1216
-80012a5e:	3e078c23          	sb	zero,1016(a5) # 12163f8 <cogging_en_flag>
+80012a5e:	3e078e23          	sb	zero,1020(a5) # 12163fc <cogging_en_flag>
 	COGGING_VALID = 0;
 80012a62:	012167b7          	lui	a5,0x1216
-80012a66:	3e078ba3          	sb	zero,1015(a5) # 12163f7 <cogging_valid_flag>
+80012a66:	3e078da3          	sb	zero,1019(a5) # 12163fb <cogging_valid_flag>
 	COG_GAIN = 1.0f;
 80012a6a:	0c942627          	fsw	fs1,204(s0)
 	COG_MAX = 1.0f;
@@ -15329,7 +15329,7 @@ void config_apply_defaults(void){
 80012a9c:	da41a707          	flw	fa4,-604(gp) # 800050cc <.Lmerged_single+0x88>
 	COG_SWEEP_MS = 12000;
 80012aa0:	678d                	lui	a5,0x3
-80012aa2:	ee078793          	add	a5,a5,-288 # 2ee0 <.L48+0x10>
+80012aa2:	ee078793          	add	a5,a5,-288 # 2ee0 <.L48+0xe>
 	COG_DETREND = 3;
 80012aa6:	430d                	li	t1,3
 	COG_METHOD = 1;
@@ -15356,7 +15356,7 @@ void config_apply_defaults(void){
 80012ad0:	0ee42827          	fsw	fa4,240(s0)
 	VEL_SCHED_EN = 1;
 80012ad4:	012167b7          	lui	a5,0x1216
-80012ad8:	412783a3          	sb	s2,1031(a5) # 1216407 <vel_sched_en_flag>
+80012ad8:	412785a3          	sb	s2,1035(a5) # 121640b <vel_sched_en_flag>
 	VEL_CTRL_NOISE = 0.02f;
 80012adc:	0ef42a27          	fsw	fa5,244(s0)
 	DITHER_AMP = 0.1f;
@@ -15373,7 +15373,7 @@ void config_apply_defaults(void){
 	MTPA_ID_FRAC = 0.9f;
 80012af8:	e5c1a787          	flw	fa5,-420(gp) # 80005184 <.Lmerged_single+0x140>
 	MTPA_EN = 0;
-80012afc:	3e078423          	sb	zero,1000(a5) # 12163e8 <mtpa_en_flag>
+80012afc:	3e078623          	sb	zero,1004(a5) # 12163ec <mtpa_en_flag>
 	MTPA_ID_FRAC = 0.9f;
 80012b00:	10f42227          	fsw	fa5,260(s0)
 	USB_PROTO = 1;
@@ -15409,7 +15409,7 @@ void config_apply_defaults(void){
 	OVERLOAD_TAU = 30.0f;
 80012b40:	f201a787          	flw	fa5,-224(gp) # 80005248 <.Lmerged_single+0x204>
 	OVERLOAD_EN = 0;
-80012b44:	3e0602a3          	sb	zero,997(a2) # 12163e5 <overload_en_flag>
+80012b44:	3e0604a3          	sb	zero,1001(a2) # 12163e9 <overload_en_flag>
 	OVERLOAD_TAU = 30.0f;
 80012b48:	10f42e27          	fsw	fa5,284(s0)
 	OVERLOAD_COOL_TAU = 0.0f;
@@ -15923,7 +15923,7 @@ void scope_poll(void)
 80012dfe:	dbd6                	sw	s5,244(sp)
 80012e00:	d7de                	sw	s7,236(sp)
 80012e02:	d5e2                	sw	s8,232(sp)
-80012e04:	e2070713          	add	a4,a4,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+80012e04:	e2070713          	add	a4,a4,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 	if((scope.wave_run == SCOPE_PASSIVE) && (scope.decim > 0u)){
 80012e08:	cb99                	beqz	a5,80012e1e <.L169>
 		return (unsigned)(SCOPE_FS/(float)scope.decim);
@@ -16217,7 +16217,7 @@ void scope_poll(void)
 80012fd2:	dbd6                	sw	s5,244(sp)
 80012fd4:	d7de                	sw	s7,236(sp)
 80012fd6:	d5e2                	sw	s8,232(sp)
-80012fd8:	e2070713          	add	a4,a4,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+80012fd8:	e2070713          	add	a4,a4,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 80012fdc:	b589                	j	80012e1e <.L169>
 
 80012fde <.L216>:
@@ -17188,7 +17188,7 @@ void stall_poll(void)
 	float gr = GR;
 
 	if (!have_prev) {
-8001353e:	3ef74683          	lbu	a3,1007(a4) # 12163ef <have_prev>
+8001353e:	3f374683          	lbu	a3,1011(a4) # 12163f3 <have_prev>
 {
 80013542:	d4a2                	sw	s0,104(sp)
 80013544:	d2a6                	sw	s1,100(sp)
@@ -17231,7 +17231,7 @@ void stall_poll(void)
 
 	if (reset_req) {
 80013576:	012166b7          	lui	a3,0x1216
-8001357a:	3e06c583          	lbu	a1,992(a3) # 12163e0 <reset_req>
+8001357a:	3e46c583          	lbu	a1,996(a3) # 12163e4 <reset_req>
 8001357e:	d0ca                	sw	s2,96(sp)
 80013580:	a4a2                	fsd	fs0,72(sp)
 
@@ -17267,7 +17267,7 @@ static inline void ml_stall_reset(ml_stall_t *s)
 
 800135a2 <.LBE30>:
 		reset_req = 0;
-800135a2:	3e068023          	sb	zero,992(a3)
+800135a2:	3e068223          	sb	zero,996(a3)
 
 800135a6 <.LBB31>:
 	s->flags = 0;
@@ -17345,7 +17345,7 @@ static inline void ml_stall_reset(ml_stall_t *s)
 	if (!STALL_EN || !PRE_CALIBRATED) { return 0; }
 80013618:	12078f63          	beqz	a5,80013756 <.L20>
 8001361c:	012167b7          	lui	a5,0x1216
-80013620:	3e47c783          	lbu	a5,996(a5) # 12163e4 <pre_calibrated_flag>
+80013620:	3e87c783          	lbu	a5,1000(a5) # 12163e8 <pre_calibrated_flag>
 80013624:	12078963          	beqz	a5,80013756 <.L20>
 	if (state.state != MOTOR_MODE) { return 0; }
 80013628:	012167b7          	lui	a5,0x1216
@@ -17576,7 +17576,7 @@ static inline int ml_stall_step(const ml_stall_args *a, ml_stall_t *s, float dt)
 8001378c:	4785                	li	a5,1
 
 8001378e <.LVL33>:
-8001378e:	3ef707a3          	sb	a5,1007(a4)
+8001378e:	3ef709a3          	sb	a5,1011(a4)
 }
 80013792:	5496                	lw	s1,100(sp)
 80013794:	6165                	add	sp,sp,112
@@ -19998,7 +19998,7 @@ hpm_stat_t ewdg_init_ctrl_func(EWDG_Type *ptr, ewdg_func_ctrl_config_t *config, 
 
 800143d6 <.LBB122>:
                 status = status_ewdg_div_out_of_range;
-800143d6:	97950513          	add	a0,a0,-1671 # 6979 <__ILM_segment_used_end__+0x1ceb>
+800143d6:	97950513          	add	a0,a0,-1671 # 6979 <__ILM_segment_used_end__+0x1ce9>
 
 800143da <.LBE122>:
             if (clock_div_by_pwr_2 > EWDG_SOC_CLK_DIV_VAL_MAX) {
@@ -20361,7 +20361,7 @@ uint64_t ewdg_convert_timeout_us_to_timeout_ticks(uint32_t src_clk_freq, uint32_
 
 8001458a <.LVL45>:
                 status = status_ewdg_div_out_of_range;
-8001458a:	97950513          	add	a0,a0,-1671 # 6979 <__ILM_segment_used_end__+0x1ceb>
+8001458a:	97950513          	add	a0,a0,-1671 # 6979 <__ILM_segment_used_end__+0x1ce9>
             if (clock_div_by_pwr_2 > EWDG_SOC_CLK_DIV_VAL_MAX) {
 8001458e:	f4d77be3          	bgeu	a4,a3,800144e4 <.L6>
 80014592:	5422                	lw	s0,40(sp)
@@ -21344,7 +21344,7 @@ static inline uint32_t mcan_get_ram_size(MCAN_Type *ptr)
 80014a08 <.LVL132>:
 80014a08:	40e00733          	neg	a4,a4
             status = status_mcan_ram_out_of_range;
-80014a0c:	59c50513          	add	a0,a0,1436 # 659c <__ILM_segment_used_end__+0x190e>
+80014a0c:	59c50513          	add	a0,a0,1436 # 659c <__ILM_segment_used_end__+0x190c>
         status = status_success;
 80014a10:	8d79                	and	a0,a0,a4
 
@@ -21933,7 +21933,7 @@ hpm_stat_t mcan_transmit_via_txfifo_nonblocking(MCAN_Type *ptr, mcan_tx_frame_t 
 80014cc0:	00a71693          	sll	a3,a4,0xa
 80014cc4:	842a                	mv	s0,a0
             status = status_mcan_txfifo_full;
-80014cc6:	59478793          	add	a5,a5,1428 # 6594 <__ILM_segment_used_end__+0x1906>
+80014cc6:	59478793          	add	a5,a5,1428 # 6594 <__ILM_segment_used_end__+0x1904>
         if (mcan_is_txfifo_full(ptr)) {
 80014cca:	0006d763          	bgez	a3,80014cd8 <.L430>
 
@@ -22114,7 +22114,7 @@ Disassembly of section .text.pcfg_dcdc_switch_to_dcm_mode:
 80014d8e:	5158                	lw	a4,36(a0)
 80014d90:	66a1                	lui	a3,0x8
 80014d92:	7661                	lui	a2,0xffff8
-80014d94:	f0068693          	add	a3,a3,-256 # 7f00 <__ILM_segment_used_end__+0x3272>
+80014d94:	f0068693          	add	a3,a3,-256 # 7f00 <__ILM_segment_used_end__+0x3270>
 80014d98:	0ff60613          	add	a2,a2,255 # ffff80ff <__AHB_SRAM_segment_end__+0xfdf00ff>
 80014d9c:	8f71                	and	a4,a4,a2
 80014d9e:	0807c7b3          	zext.h	a5,a5
@@ -23400,7 +23400,7 @@ Disassembly of section .text.spi_control_init:
                      SPI_TRANSCTRL_DUALQUAD_SET(config->common_config.data_phase_fmt) |
                      SPI_TRANSCTRL_TOKENEN_SET(config->master_config.token_enable) |
                      SPI_TRANSCTRL_WRTRANCNT_SET(wcount - 1) |
-800152fa:	167d                	add	a2,a2,-1 # 2ffff <__FLASH_segment_used_size__+0x921f>
+800152fa:	167d                	add	a2,a2,-1 # 2ffff <__FLASH_segment_used_size__+0x9223>
 
 800152fc <.LVL126>:
                      SPI_TRANSCTRL_CMDEN_SET(config->master_config.cmd_enable) |
@@ -25114,7 +25114,7 @@ uint8_t motor_can_rec(void)
 {
     return can_ready ? MCAN_ECR_REC_GET(BOARD_APP_CAN_BASE->ECR) : 0;
 80015a6e:	012167b7          	lui	a5,0x1216
-80015a72:	4067c783          	lbu	a5,1030(a5) # 1216406 <can_ready>
+80015a72:	40a7c783          	lbu	a5,1034(a5) # 121640a <can_ready>
 80015a76:	4501                	li	a0,0
 80015a78:	c799                	beqz	a5,80015a86 <.L94>
 80015a7a:	f03007b7          	lui	a5,0xf0300
@@ -25134,7 +25134,7 @@ uint8_t motor_can_lec(void)
 {
     return can_ready ? mcan_get_last_error_code(BOARD_APP_CAN_BASE) : 0;
 80015a88:	012167b7          	lui	a5,0x1216
-80015a8c:	4067c783          	lbu	a5,1030(a5) # 1216406 <can_ready>
+80015a8c:	40a7c783          	lbu	a5,1034(a5) # 121640a <can_ready>
 80015a90:	4501                	li	a0,0
 80015a92:	c789                	beqz	a5,80015a9c <.L98>
 
@@ -25204,7 +25204,7 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
 
 80015ae6 <.LVL45>:
 80015ae6:	6795                	lui	a5,0x5
-80015ae8:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+80015ae8:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 80015aec:	02f55533          	divu	a0,a0,a5
 
 80015af0 <.LBB356>:
@@ -26139,7 +26139,7 @@ int spi_dma_read_init(SPI_Type *ptr)
 
 80015f50 <.LVL50>:
         mt6835_autocal_readback = mt6835_configure_field(ptr, MT6835_REG_AUTOCAL,
-80015f50:	468d                	li	a3,3
+80015f50:	4685                	li	a3,1
 80015f52:	4611                	li	a2,4
 80015f54:	07000593          	li	a1,112
 80015f58:	4539                	li	a0,14
@@ -26149,12 +26149,12 @@ int spi_dma_read_init(SPI_Type *ptr)
 80015f5e:	87aa                	mv	a5,a0
         mt6835_bandwidth_readback = mt6835_configure_field(ptr, MT6835_REG_BANDWIDTH,
 80015f60:	01216737          	lui	a4,0x1216
-80015f64:	4695                	li	a3,5
+80015f64:	4681                	li	a3,0
 80015f66:	4601                	li	a2,0
 80015f68:	459d                	li	a1,7
 80015f6a:	4545                	li	a0,17
         mt6835_autocal_readback = mt6835_configure_field(ptr, MT6835_REG_AUTOCAL,
-80015f6c:	40f72c23          	sw	a5,1048(a4) # 1216418 <mt6835_autocal_readback>
+80015f6c:	40f72e23          	sw	a5,1052(a4) # 121641c <mt6835_autocal_readback>
         mt6835_bandwidth_readback = mt6835_configure_field(ptr, MT6835_REG_BANDWIDTH,
 80015f70:	2420e0ef          	jal	800241b2 <mt6835_configure_field.constprop.0>
 
@@ -26163,7 +26163,7 @@ int spi_dma_read_init(SPI_Type *ptr)
 80015f74:	01216737          	lui	a4,0x1216
 80015f78:	02000793          	li	a5,32
         mt6835_bandwidth_readback = mt6835_configure_field(ptr, MT6835_REG_BANDWIDTH,
-80015f7c:	40a72a23          	sw	a0,1044(a4) # 1216414 <mt6835_bandwidth_readback>
+80015f7c:	40a72c23          	sw	a0,1048(a4) # 1216418 <mt6835_bandwidth_readback>
         format_config.common_config.data_len_in_bits = MT_SPI_DATA_LEN_IN_BIT;
 80015f80:	00f108a3          	sb	a5,17(sp)
 80015f84:	bfb1                	j	80015ee0 <.L25>
@@ -26975,13 +26975,13 @@ hpm_stat_t clock_set_adc_source(clock_name_t clock_name, clk_src_t src)
 800162de <.L109>:
         return status_clk_invalid;
 800162de:	6515                	lui	a0,0x5
-800162e0:	5f250513          	add	a0,a0,1522 # 55f2 <__ILM_segment_used_end__+0x964>
+800162e0:	5f250513          	add	a0,a0,1522 # 55f2 <__ILM_segment_used_end__+0x962>
 800162e4:	8082                	ret
 
 800162e6 <.L110>:
         return status_clk_src_invalid;
 800162e6:	6515                	lui	a0,0x5
-800162e8:	5f150513          	add	a0,a0,1521 # 55f1 <__ILM_segment_used_end__+0x963>
+800162e8:	5f150513          	add	a0,a0,1521 # 55f1 <__ILM_segment_used_end__+0x961>
 }
 800162ec:	8082                	ret
 
@@ -28521,7 +28521,7 @@ Disassembly of section .text.libc.__SEGGER_RTL_init_heap:
 80016e54:	479d                	li	a5,7
 80016e56:	00b7f963          	bgeu	a5,a1,80016e68 <.L68>
 80016e5a:	012167b7          	lui	a5,0x1216
-80016e5e:	3ca7ae23          	sw	a0,988(a5) # 12163dc <__SEGGER_RTL_heap_globals>
+80016e5e:	3ea7a023          	sw	a0,992(a5) # 12163e0 <__SEGGER_RTL_heap_globals>
 80016e62:	00052023          	sw	zero,0(a0)
 80016e66:	c14c                	sw	a1,4(a0)
 
@@ -28626,7 +28626,7 @@ static int cal_flux_cycle(ControllerStruct *controller, CalRlStruct *rl, int acc
 80016ee6:	8932                	mv	s2,a2
 	dq0(rl->theta, controller->i_a, controller->i_b, controller->i_c, &i_d, &i_q);
 80016ee8:	7ffee097          	auipc	ra,0x7ffee
-80016eec:	9fa080e7          	jalr	-1542(ra) # 48e2 <dq0>
+80016eec:	9fc080e7          	jalr	-1540(ra) # 48e4 <dq0>
 
 80016ef0 <.LVL20>:
 	rl->vd += (CAL_KI_FLUX*DT)*(rl->test_current - i_d);
@@ -29917,7 +29917,7 @@ void motor_can_start(void){
 void motor_can_start(void){
 800176ea:	c606                	sw	ra,12(sp)
     protocol = CAN_PROT == CAN_PROT_CYBERBEAST ? CAN_PROT_CYBERBEAST : CAN_PROT_LEGACY;
-800176ec:	3ea781a3          	sb	a0,995(a5) # 12163e3 <protocol>
+800176ec:	3ea783a3          	sb	a0,999(a5) # 12163e7 <protocol>
     baud = motor_can_init(protocol, CAN_BAUD);
 800176f0:	2e91                	jal	80017a44 <motor_can_init>
 
@@ -29926,7 +29926,7 @@ void motor_can_start(void){
 800176f2:	40b2                	lw	ra,12(sp)
     baud = motor_can_init(protocol, CAN_BAUD);
 800176f4:	012167b7          	lui	a5,0x1216
-800176f8:	3ca7a223          	sw	a0,964(a5) # 12163c4 <baud>
+800176f8:	3ca7a423          	sw	a0,968(a5) # 12163c8 <baud>
 }
 800176fc:	0141                	add	sp,sp,16
 800176fe:	8082                	ret
@@ -31034,7 +31034,7 @@ Disassembly of section .text.cb_send_mit_response:
 80017d48 <.L41>:
     case MOTOR_MODE:        return cb_mode;         /* 4 = MIT, 7 = torque/current */
 80017d48:	012167b7          	lui	a5,0x1216
-80017d4c:	3fb7c783          	lbu	a5,1019(a5) # 12163fb <cb_mode>
+80017d4c:	3ff7c783          	lbu	a5,1023(a5) # 12163ff <cb_mode>
 80017d50:	8bbd                	and	a5,a5,15
 80017d52:	b3e5                	j	80017b3a <.L42>
 
@@ -31142,11 +31142,11 @@ Disassembly of section .text.cb_torque_like:
 80017df6:	0c07a223          	sw	zero,196(a5)
     cb_mode = CB_MODE_TORQUE;
 80017dfa:	012167b7          	lui	a5,0x1216
-80017dfe:	3ee78da3          	sb	a4,1019(a5) # 12163fb <cb_mode>
+80017dfe:	3ee78fa3          	sb	a4,1023(a5) # 12163ff <cb_mode>
     cb_ctrl_mode = CB_CM_TORQUE;
 80017e02:	012167b7          	lui	a5,0x1216
 80017e06:	4705                	li	a4,1
-80017e08:	40e782a3          	sb	a4,1029(a5) # 1216405 <cb_ctrl_mode>
+80017e08:	40e784a3          	sb	a4,1033(a5) # 1216409 <cb_ctrl_mode>
     if (respond && !cb_is_broadcast(f->id) && (cb_get_source(f->id) != 0)) {
 80017e0c:	c999                	beqz	a1,80017e22 <.L98>
 80017e0e:	410c                	lw	a1,0(a0)
@@ -31235,7 +31235,7 @@ Disassembly of section .text.cb_poll:
 80017e82:	3ac7a503          	lw	a0,940(a5) # 12163ac <cb_desc_req_offset>
     uint8_t  master = cb_desc_req_master;
 80017e86:	012167b7          	lui	a5,0x1216
-80017e8a:	3ff7c783          	lbu	a5,1023(a5) # 12163ff <cb_desc_req_master>
+80017e8a:	4037c783          	lbu	a5,1027(a5) # 1216403 <cb_desc_req_master>
     uint32_t s2 = cb_desc_req_seq;
 80017e8e:	3a862603          	lw	a2,936(a2)
 80017e92:	d74e                	sw	s3,172(sp)
@@ -31255,7 +31255,7 @@ Disassembly of section .text.cb_poll:
 80017ea4 <.L467>:
     if (!cb_desc_active) { return; }
 80017ea4:	01216ab7          	lui	s5,0x1216
-80017ea8:	402ac783          	lbu	a5,1026(s5) # 1216402 <cb_desc_active>
+80017ea8:	406ac783          	lbu	a5,1030(s5) # 1216406 <cb_desc_active>
 
 80017eac <.LVL561>:
 80017eac:	cbbd                	beqz	a5,80017f22 <.L491>
@@ -31287,14 +31287,14 @@ Disassembly of section .text.cb_poll:
 80017ed6:	00153413          	seqz	s0,a0
 80017eda:	40800433          	neg	s0,s0
     if (!cb_desc_metadata_sent) {
-80017ede:	4009c783          	lbu	a5,1024(s3) # 1216400 <cb_desc_metadata_sent>
+80017ede:	4049c783          	lbu	a5,1028(s3) # 1216404 <cb_desc_metadata_sent>
     uint8_t frame_len = can_is_fd() ? 64u : 8u;
 80017ee2:	fc847413          	and	s0,s0,-56
 80017ee6:	04040413          	add	s0,s0,64
 
 80017eea <.LVL565>:
     uint8_t master = cb_desc_master;
-80017eea:	401bc483          	lbu	s1,1025(s7) # 1216401 <cb_desc_master>
+80017eea:	405bc483          	lbu	s1,1029(s7) # 1216405 <cb_desc_master>
 
 80017eee <.LVL566>:
         memset(d, 0, frame_len);
@@ -31307,9 +31307,9 @@ Disassembly of section .text.cb_poll:
 80017ef6:	3b092783          	lw	a5,944(s2) # 12163b0 <cb_desc_offset>
 80017efa:	0d67e263          	bltu	a5,s6,80017fbe <.L475>
         cb_desc_active = 0;
-80017efe:	400a8123          	sb	zero,1026(s5)
+80017efe:	400a8323          	sb	zero,1030(s5)
         cb_desc_metadata_sent = 0;
-80017f02:	40098023          	sb	zero,1024(s3)
+80017f02:	40098223          	sb	zero,1028(s3)
         cb_desc_offset = 0;
 80017f06:	3a092823          	sw	zero,944(s2)
 
@@ -31354,7 +31354,7 @@ Disassembly of section .text.cb_poll:
 80017f42:	01216ab7          	lui	s5,0x1216
 80017f46:	3ab72a23          	sw	a1,948(a4)
         cb_desc_master = master;
-80017f4a:	40fb80a3          	sb	a5,1025(s7) # 1216401 <cb_desc_master>
+80017f4a:	40fb82a3          	sb	a5,1029(s7) # 1216405 <cb_desc_master>
         cb_desc_active = 1;
 80017f4e:	01216737          	lui	a4,0x1216
 80017f52:	4785                	li	a5,1
@@ -31369,9 +31369,9 @@ Disassembly of section .text.cb_poll:
         cb_desc_offset = offset;
 80017f60:	3aa72823          	sw	a0,944(a4) # 12163b0 <cb_desc_offset>
         cb_desc_metadata_sent = 0;
-80017f64:	40098023          	sb	zero,1024(s3) # 1216400 <cb_desc_metadata_sent>
+80017f64:	40098223          	sb	zero,1028(s3) # 1216404 <cb_desc_metadata_sent>
         cb_desc_active = 1;
-80017f68:	40fa8123          	sb	a5,1026(s5) # 1216402 <cb_desc_active>
+80017f68:	40fa8323          	sb	a5,1030(s5) # 1216406 <cb_desc_active>
     if (!cb_desc_active) { return; }
 80017f6c:	b7b9                	j	80017eba <.L468>
 
@@ -31430,7 +31430,7 @@ Disassembly of section .text.cb_poll:
 80017fae:	dd31                	beqz	a0,80017f0a <.L493>
         cb_desc_metadata_sent = 1;
 80017fb0:	4785                	li	a5,1
-80017fb2:	40f98023          	sb	a5,1024(s3)
+80017fb2:	40f98223          	sb	a5,1028(s3)
 
 80017fb6 <.L474>:
     for (uint8_t i = 0; i < 2u; i++) {
@@ -32146,7 +32146,7 @@ static inline float fast_fmaxf(float x, float y){ return (((x)>(y))?(x):(y)); }
                 _reboot_cookie = 0xDEADBEEF;
 800183f2:	eef78793          	add	a5,a5,-273 # deadbeef <__FLASH_segment_end__+0x5e6dfeef>
 800183f6:	01216737          	lui	a4,0x1216
-800183fa:	3cf72823          	sw	a5,976(a4) # 12163d0 <_reboot_cookie>
+800183fa:	3cf72a23          	sw	a5,980(a4) # 12163d4 <_reboot_cookie>
 
 800183fe <.LBE47>:
 }
@@ -32197,7 +32197,7 @@ void can_proto_poll(void)
 {
     if (can_active_table->poll) { can_active_table->poll(); }
 8001842e:	012167b7          	lui	a5,0x1216
-80018432:	41c7a783          	lw	a5,1052(a5) # 121641c <can_active_table>
+80018432:	4207a783          	lw	a5,1056(a5) # 1216420 <can_active_table>
 80018436:	4f9c                	lw	a5,24(a5)
 80018438:	c391                	beqz	a5,8001843c <.L22>
 8001843a:	8782                	jr	a5
@@ -33323,7 +33323,7 @@ Disassembly of section .text.cogging_cal_step:
 80018a7c:	06400793          	li	a5,100
 80018a80:	00e05f63          	blez	a4,80018a9e <.L140>
 80018a84:	6795                	lui	a5,0x5
-80018a86:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+80018a86:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 80018a8a:	02f70733          	mul	a4,a4,a5
 
 80018a8e <.LVL113>:
@@ -33440,7 +33440,7 @@ Disassembly of section .text.cogging_cal_step:
 	if (!(s >= 0.5f)) { s = 0.5f; }
 80018b54:	34071663          	bnez	a4,80018ea0 <.L184>
 80018b58:	6711                	lui	a4,0x4
-80018b5a:	a9870713          	add	a4,a4,-1384 # 3a98 <.L706+0x6>
+80018b5a:	a9870713          	add	a4,a4,-1384 # 3a98 <.L706+0x4>
 
 80018b5e <.L103>:
 			cogging_cal.pass1[i] = 0.0f;
@@ -34943,7 +34943,7 @@ Disassembly of section .text.cogging_publish_result:
 80019390:	0141a687          	flw	fa3,20(gp) # 8000533c <__global_pointer$+0x14>
 80019394:	96a2                	add	a3,a3,s0
 80019396:	67c78713          	add	a4,a5,1660
-8001939a:	fd750513          	add	a0,a0,-41 # 7fd7 <__ILM_segment_used_end__+0x3349>
+8001939a:	fd750513          	add	a0,a0,-41 # 7fd7 <__ILM_segment_used_end__+0x3347>
 8001939e:	02980813          	add	a6,a6,41 # ffff8029 <__AHB_SRAM_segment_end__+0xfdf0029>
 
 800193a2 <.L280>:
@@ -35052,7 +35052,7 @@ Disassembly of section .text.cogging_publish_result:
 80019418:	4426                	lw	s0,72(sp)
 		COGGING_VALID = 0;
 8001941a:	012167b7          	lui	a5,0x1216
-8001941e:	3ee78ba3          	sb	a4,1015(a5) # 12163f7 <cogging_valid_flag>
+8001941e:	3ee78da3          	sb	a4,1019(a5) # 12163fb <cogging_valid_flag>
 }
 80019422:	4496                	lw	s1,68(sp)
 80019424:	4906                	lw	s2,64(sp)
@@ -37150,7 +37150,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001a23e:	dcf71263          	bne	a4,a5,80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(MTPA_EN))){return EP_ERR_BAD_LEN;}
 8001a242:	012167b7          	lui	a5,0x1216
-8001a246:	3e87c583          	lbu	a1,1000(a5) # 12163e8 <mtpa_en_flag>
+8001a246:	3ec7c583          	lbu	a1,1004(a5) # 12163ec <mtpa_en_flag>
 8001a24a:	8522                	mv	a0,s0
 8001a24c:	92cf60ef          	jal	80010378 <ep_put_u8>
 
@@ -37620,7 +37620,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001a5e4:	c319                	beqz	a4,8001a5ea <.L230+0x10>
 8001a5e6:	8c4ff06f          	j	800196aa <.L2>
 8001a5ea:	01216737          	lui	a4,0x1216
-8001a5ee:	3e474703          	lbu	a4,996(a4) # 12163e4 <pre_calibrated_flag>
+8001a5ee:	3e874703          	lbu	a4,1000(a4) # 12163e8 <pre_calibrated_flag>
 8001a5f2:	e319                	bnez	a4,8001a5f8 <.L230+0x1e>
 8001a5f4:	8b6ff06f          	j	800196aa <.L2>
 			request_fsm_state(&state, MOTOR_MODE);
@@ -38641,7 +38641,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001ada0:	a63fe06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(GEAR_SEC_REVERSED))){return EP_ERR_BAD_LEN;}
 8001ada4:	012167b7          	lui	a5,0x1216
-8001ada8:	3f17c583          	lbu	a1,1009(a5) # 12163f1 <gear_sec_reversed_flag>
+8001ada8:	3f57c583          	lbu	a1,1013(a5) # 12163f5 <gear_sec_reversed_flag>
 8001adac:	8522                	mv	a0,s0
 8001adae:	dcaf50ef          	jal	80010378 <ep_put_u8>
 
@@ -38875,7 +38875,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001af7c:	887fe06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(OVERLOAD_EN))){return EP_ERR_BAD_LEN;}
 8001af80:	012167b7          	lui	a5,0x1216
-8001af84:	3e57c583          	lbu	a1,997(a5) # 12163e5 <overload_en_flag>
+8001af84:	3e97c583          	lbu	a1,1001(a5) # 12163e9 <overload_en_flag>
 8001af88:	8522                	mv	a0,s0
 8001af8a:	beef50ef          	jal	80010378 <ep_put_u8>
 
@@ -39522,7 +39522,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001b464:	b9efe06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(VEL_SCHED_EN))){return EP_ERR_BAD_LEN;}
 8001b468:	012167b7          	lui	a5,0x1216
-8001b46c:	4077c583          	lbu	a1,1031(a5) # 1216407 <vel_sched_en_flag>
+8001b46c:	40b7c583          	lbu	a1,1035(a5) # 121640b <vel_sched_en_flag>
 8001b470:	8522                	mv	a0,s0
 8001b472:	f07f40ef          	jal	80010378 <ep_put_u8>
 
@@ -39762,7 +39762,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001b652:	9b0fe06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(COGGING_VALID))){return EP_ERR_BAD_LEN;}
 8001b656:	012167b7          	lui	a5,0x1216
-8001b65a:	3f77c583          	lbu	a1,1015(a5) # 12163f7 <cogging_valid_flag>
+8001b65a:	3fb7c583          	lbu	a1,1019(a5) # 12163fb <cogging_valid_flag>
 8001b65e:	8522                	mv	a0,s0
 8001b660:	d19f40ef          	jal	80010378 <ep_put_u8>
 
@@ -39786,7 +39786,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001b684:	97efe06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(COGGING_EN))){return EP_ERR_BAD_LEN;}
 8001b688:	012167b7          	lui	a5,0x1216
-8001b68c:	3f87c583          	lbu	a1,1016(a5) # 12163f8 <cogging_en_flag>
+8001b68c:	3fc7c583          	lbu	a1,1020(a5) # 12163fc <cogging_en_flag>
 8001b690:	8522                	mv	a0,s0
 8001b692:	ce7f40ef          	jal	80010378 <ep_put_u8>
 
@@ -40177,7 +40177,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001b99c:	c319                	beqz	a4,8001b9a2 <.L77+0x14>
 8001b99e:	d0dfd06f          	j	800196aa <.L2>
 8001b9a2:	01216737          	lui	a4,0x1216
-8001b9a6:	3e474703          	lbu	a4,996(a4) # 12163e4 <pre_calibrated_flag>
+8001b9a6:	3e874703          	lbu	a4,1000(a4) # 12163e8 <pre_calibrated_flag>
 8001b9aa:	e319                	bnez	a4,8001b9b0 <.L77+0x22>
 8001b9ac:	cfffd06f          	j	800196aa <.L2>
 8001b9b0:	01216737          	lui	a4,0x1216
@@ -40418,7 +40418,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001bb9c:	c67fd06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(GEAR_REF_VALID))){return EP_ERR_BAD_LEN;}
 8001bba0:	012167b7          	lui	a5,0x1216
-8001bba4:	3f27c583          	lbu	a1,1010(a5) # 12163f2 <gear_ref_valid_flag>
+8001bba4:	3f67c583          	lbu	a1,1014(a5) # 12163f6 <gear_ref_valid_flag>
 8001bba8:	8522                	mv	a0,s0
 8001bbaa:	fcef40ef          	jal	80010378 <ep_put_u8>
 
@@ -40572,7 +40572,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001bcd6:	b2dfd06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(PRE_CALIBRATED))){return EP_ERR_BAD_LEN;}
 8001bcda:	012167b7          	lui	a5,0x1216
-8001bcde:	3e47c583          	lbu	a1,996(a5) # 12163e4 <pre_calibrated_flag>
+8001bcde:	3e87c583          	lbu	a1,1000(a5) # 12163e8 <pre_calibrated_flag>
 8001bce2:	8522                	mv	a0,s0
 8001bce4:	e94f40ef          	jal	80010378 <ep_put_u8>
 
@@ -40727,7 +40727,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001be2c:	e399                	bnez	a5,8001be32 <.L147+0x42>
 8001be2e:	87dfd06f          	j	800196aa <.L2>
 8001be32:	012167b7          	lui	a5,0x1216
-8001be36:	3e47c783          	lbu	a5,996(a5) # 12163e4 <pre_calibrated_flag>
+8001be36:	3e87c783          	lbu	a5,1000(a5) # 12163e8 <pre_calibrated_flag>
 8001be3a:	e399                	bnez	a5,8001be40 <.L147+0x50>
 8001be3c:	86ffd06f          	j	800196aa <.L2>
 			motion_tune_gains(&controller);
@@ -41040,7 +41040,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c0a6:	f5cfd06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(FET_TEMP_EN))){return EP_ERR_BAD_LEN;}
 8001c0aa:	012167b7          	lui	a5,0x1216
-8001c0ae:	3f47c583          	lbu	a1,1012(a5) # 12163f4 <fet_temp_en_flag>
+8001c0ae:	3f87c583          	lbu	a1,1016(a5) # 12163f8 <fet_temp_en_flag>
 8001c0b2:	8522                	mv	a0,s0
 8001c0b4:	ac4f40ef          	jal	80010378 <ep_put_u8>
 
@@ -41357,7 +41357,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c310:	cf2fd06f          	j	80019802 <.L305>
 			if(!ep_put_u8(out, (uint8_t)(MOT_TEMP_EN))){return EP_ERR_BAD_LEN;}
 8001c314:	012167b7          	lui	a5,0x1216
-8001c318:	3e97c583          	lbu	a1,1001(a5) # 12163e9 <mot_temp_en_flag>
+8001c318:	3ed7c583          	lbu	a1,1005(a5) # 12163ed <mot_temp_en_flag>
 8001c31c:	8522                	mv	a0,s0
 8001c31e:	85af40ef          	jal	80010378 <ep_put_u8>
 
@@ -41578,7 +41578,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c4ce:	e319                	bnez	a4,8001c4d4 <.L154+0x38>
 8001c4d0:	9dafd06f          	j	800196aa <.L2>
 8001c4d4:	01216737          	lui	a4,0x1216
-8001c4d8:	3e474703          	lbu	a4,996(a4) # 12163e4 <pre_calibrated_flag>
+8001c4d8:	3e874703          	lbu	a4,1000(a4) # 12163e8 <pre_calibrated_flag>
 8001c4dc:	e319                	bnez	a4,8001c4e2 <.L154+0x46>
 8001c4de:	9ccfd06f          	j	800196aa <.L2>
 			state.inertia_pending = 1;
@@ -41794,7 +41794,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c68a <.L477>:
 				GEAR_SEC_REVERSED = v;
 8001c68a:	01216737          	lui	a4,0x1216
-8001c68e:	3ef708a3          	sb	a5,1009(a4) # 12163f1 <gear_sec_reversed_flag>
+8001c68e:	3ef70aa3          	sb	a5,1013(a4) # 12163f5 <gear_sec_reversed_flag>
 8001c692:	f06fe06f          	j	8001ad98 <.L475>
 
 8001c696 <.L1277>:
@@ -42167,7 +42167,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c956 <.L484>:
 				GEAR_REF_VALID = v;
 8001c956:	01216737          	lui	a4,0x1216
-8001c95a:	3ef70923          	sb	a5,1010(a4) # 12163f2 <gear_ref_valid_flag>
+8001c95a:	3ef70b23          	sb	a5,1014(a4) # 12163f6 <gear_ref_valid_flag>
 8001c95e:	a36ff06f          	j	8001bb94 <.L482>
 
 8001c962 <.L1160>:
@@ -42236,7 +42236,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001c9da <.L470>:
 				PRE_CALIBRATED = v;
 8001c9da:	01216737          	lui	a4,0x1216
-8001c9de:	3ef70223          	sb	a5,996(a4) # 12163e4 <pre_calibrated_flag>
+8001c9de:	3ef70423          	sb	a5,1000(a4) # 12163e8 <pre_calibrated_flag>
 8001c9e2:	aecff06f          	j	8001bcce <.L468>
 
 8001c9e6 <.L1249>:
@@ -42664,7 +42664,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001cce2 <.L463>:
 				MOT_TEMP_EN = v;
 8001cce2:	01216737          	lui	a4,0x1216
-8001cce6:	3ef704a3          	sb	a5,1001(a4) # 12163e9 <mot_temp_en_flag>
+8001cce6:	3ef706a3          	sb	a5,1005(a4) # 12163ed <mot_temp_en_flag>
 8001ccea:	e1eff06f          	j	8001c308 <.L461>
 
 8001ccee <.L1247>:
@@ -43536,7 +43536,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001d2e4 <.L590>:
 				OVERLOAD_EN = v;
 8001d2e4:	01216737          	lui	a4,0x1216
-8001d2e8:	3ef702a3          	sb	a5,997(a4) # 12163e5 <overload_en_flag>
+8001d2e8:	3ef704a3          	sb	a5,1001(a4) # 12163e9 <overload_en_flag>
 8001d2ec:	c89fd06f          	j	8001af74 <.L588>
 
 8001d2f0 <.L1174>:
@@ -43809,7 +43809,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001d4be <.L515>:
 				VEL_SCHED_EN = v;
 8001d4be:	01216737          	lui	a4,0x1216
-8001d4c2:	40f703a3          	sb	a5,1031(a4) # 1216407 <vel_sched_en_flag>
+8001d4c2:	40f705a3          	sb	a5,1035(a4) # 121640b <vel_sched_en_flag>
 8001d4c6:	f97fd06f          	j	8001b45c <.L513>
 
 8001d4ca <.L1245>:
@@ -43826,7 +43826,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 				v = (int32_t)ep_clampi(v, 500, 20000);
 8001d4d8:	4532                	lw	a0,12(sp)
 8001d4da:	6615                	lui	a2,0x5
-8001d4dc:	e2060613          	add	a2,a2,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+8001d4dc:	e2060613          	add	a2,a2,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 8001d4e0:	1f400593          	li	a1,500
 8001d4e4:	ffdf20ef          	jal	800104e0 <ep_clampi>
 
@@ -44000,7 +44000,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001d604 <.L490>:
 				COGGING_VALID = v;
 8001d604:	01216737          	lui	a4,0x1216
-8001d608:	3ef70ba3          	sb	a5,1015(a4) # 12163f7 <cogging_valid_flag>
+8001d608:	3ef70da3          	sb	a5,1019(a4) # 12163fb <cogging_valid_flag>
 8001d60c:	83efe06f          	j	8001b64a <.L488>
 
 8001d610 <.L1185>:
@@ -44736,7 +44736,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001db0c <.L487>:
 				COGGING_EN = v;
 8001db0c:	01216737          	lui	a4,0x1216
-8001db10:	3ef70c23          	sb	a5,1016(a4) # 12163f8 <cogging_en_flag>
+8001db10:	3ef70e23          	sb	a5,1020(a4) # 12163fc <cogging_en_flag>
 8001db14:	b69fd06f          	j	8001b67c <.L485>
 
 8001db18 <.L1242>:
@@ -44850,7 +44850,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001dbd0 <.L456>:
 				FET_TEMP_EN = v;
 8001dbd0:	01216737          	lui	a4,0x1216
-8001dbd4:	3ef70a23          	sb	a5,1012(a4) # 12163f4 <fet_temp_en_flag>
+8001dbd4:	3ef70c23          	sb	a5,1016(a4) # 12163f8 <fet_temp_en_flag>
 8001dbd8:	cc6fe06f          	j	8001c09e <.L454>
 
 8001dbdc <.L1262>:
@@ -44955,7 +44955,7 @@ ep_status_t endpoint_handler(uint16_t id, ep_op_t op, ep_cbuf_t *in, ep_buf_t *o
 8001dc84 <.L381>:
 				MTPA_EN = v;
 8001dc84:	01216737          	lui	a4,0x1216
-8001dc88:	3ef70423          	sb	a5,1000(a4) # 12163e8 <mtpa_en_flag>
+8001dc88:	3ef70623          	sb	a5,1004(a4) # 12163ec <mtpa_en_flag>
 8001dc8c:	daefc06f          	j	8001a23a <.L379>
 
 8001dc90 <.L1182>:
@@ -45833,7 +45833,7 @@ void init_controller_params(ControllerStruct *controller){
 8001e254:	12f42627          	fsw	fa5,300(s0)
     controller->i_min_low_ticks = (uint32_t)(I_SAMPLE_MIN_LOW_FRAC*(float)(motor_pwm_period() >> 1) + 0.5f);
 8001e258:	7ffe7097          	auipc	ra,0x7ffe7
-8001e25c:	a2c080e7          	jalr	-1492(ra) # 4c84 <motor_pwm_period>
+8001e25c:	a2e080e7          	jalr	-1490(ra) # 4c86 <motor_pwm_period>
 
 8001e260 <.LVL108>:
     controller->i_scale = I_SCALE;
@@ -45891,7 +45891,7 @@ void reset_foc(ControllerStruct *controller){
 8001e2b2:	c606                	sw	ra,12(sp)
 	motor_pwm_write(0.5f, 0.5f, 0.5f);
 8001e2b4:	7ffe6097          	auipc	ra,0x7ffe6
-8001e2b8:	734080e7          	jalr	1844(ra) # 49e8 <motor_pwm_write>
+8001e2b8:	736080e7          	jalr	1846(ra) # 49ea <motor_pwm_write>
 
 8001e2bc <.LVL111>:
     controller->i_d_des = 0;
@@ -46780,7 +46780,7 @@ Disassembly of section .text.fsm_enter_state:
 				comm_encoder_cal.msg_tail = 0;
 8001e7d8:	66070aa3          	sb	zero,1653(a4)
 				PRE_CALIBRATED = 0;
-8001e7dc:	3e068223          	sb	zero,996(a3) # 12163e4 <pre_calibrated_flag>
+8001e7dc:	3e068423          	sb	zero,1000(a3) # 12163e8 <pre_calibrated_flag>
 				comm_encoder_cal.started = 0;
 8001e7e0:	00078823          	sb	zero,16(a5)
 				comm_encoder_cal.done_ordering = 0;
@@ -47074,7 +47074,7 @@ Disassembly of section .text.run_fsm_slow:
 		 request_fsm_state(fsmstate, MOTOR_MODE);
 	 }
 	 switch(inertia_phase){
-8001e946:	3eca4783          	lbu	a5,1004(s4) # 12163ec <inertia_phase.15>
+8001e946:	3f0a4783          	lbu	a5,1008(s4) # 12163f0 <inertia_phase.15>
 8001e94a:	470d                	li	a4,3
 8001e94c:	26e784e3          	beq	a5,a4,8001f3b4 <.L131>
 8001e950:	14f765e3          	bltu	a4,a5,8001f29a <.L132>
@@ -47094,7 +47094,7 @@ Disassembly of section .text.run_fsm_slow:
 8001e964:	27894603          	lbu	a2,632(s2) # 1216278 <stcPrinrdata+0x10>
 				 if(!inertia_started){
 8001e968:	012166b7          	lui	a3,0x1216
-8001e96c:	3eb6c583          	lbu	a1,1003(a3) # 12163eb <inertia_started.14>
+8001e96c:	3ef6c583          	lbu	a1,1007(a3) # 12163ef <inertia_started.14>
 			 if(controller.inertia_state != INERTIA_IDLE){
 8001e970:	360616e3          	bnez	a2,8001f4dc <.L360>
 				         || (fsmstate->state != MOTOR_MODE)){
@@ -47114,13 +47114,13 @@ Disassembly of section .text.run_fsm_slow:
 
 8001e97c <.LVL182>:
 			 inertia_started = 0;
-8001e97c:	3e0685a3          	sb	zero,1003(a3)
+8001e97c:	3e0687a3          	sb	zero,1007(a3)
 			 if(controller.inertia_run_code == 2){
 8001e980:	01216ab7          	lui	s5,0x1216
 8001e984:	48f712e3          	bne	a4,a5,8001f608 <.L142>
 				 if(inertia_ok < INERTIA_RUNS){
 8001e988:	012166b7          	lui	a3,0x1216
-8001e98c:	3ed6c783          	lbu	a5,1005(a3) # 12163ed <inertia_ok.12>
+8001e98c:	3f16c783          	lbu	a5,1009(a3) # 12163f1 <inertia_ok.12>
 8001e990:	00f76b63          	bltu	a4,a5,8001e9a6 <.L145>
 					 inertia_samples[inertia_ok] = controller.inertia_meas;
 8001e994:	2a492787          	flw	fa5,676(s2)
@@ -47133,7 +47133,7 @@ Disassembly of section .text.run_fsm_slow:
 				 }
 				 inertia_ok++;
 8001e9a6:	0785                	add	a5,a5,1
-8001e9a8:	3ef686a3          	sb	a5,1005(a3)
+8001e9a8:	3ef688a3          	sb	a5,1009(a3)
 
 8001e9ac <.L146>:
 			 }
@@ -47143,14 +47143,14 @@ Disassembly of section .text.run_fsm_slow:
 			 inertia_tries++;
 8001e9ac:	01216ab7          	lui	s5,0x1216
 8001e9b0:	01216737          	lui	a4,0x1216
-8001e9b4:	3ea74783          	lbu	a5,1002(a4) # 12163ea <inertia_tries.13>
+8001e9b4:	3ee74783          	lbu	a5,1006(a4) # 12163ee <inertia_tries.13>
 
 			 if((inertia_tries < INERTIA_RUNS) && (fsmstate->state == MOTOR_MODE)){
 8001e9b8:	4689                	li	a3,2
 			 inertia_tries++;
 8001e9ba:	0785                	add	a5,a5,1
 8001e9bc:	0ff7f793          	zext.b	a5,a5
-8001e9c0:	3ef70523          	sb	a5,1002(a4)
+8001e9c0:	3ef70723          	sb	a5,1006(a4)
 			 if((inertia_tries < INERTIA_RUNS) && (fsmstate->state == MOTOR_MODE)){
 8001e9c4:	00f6e663          	bltu	a3,a5,8001e9d0 <.L147>
 8001e9c8:	00044783          	lbu	a5,0(s0)
@@ -47164,7 +47164,7 @@ Disassembly of section .text.run_fsm_slow:
 			 /* 收尾：至少 2 轮成功才认为可信（单轮离散太大） */
 			 if(inertia_ok >= 2u){
 8001e9d0:	012167b7          	lui	a5,0x1216
-8001e9d4:	3ed7c503          	lbu	a0,1005(a5) # 12163ed <inertia_ok.12>
+8001e9d4:	3f17c503          	lbu	a0,1009(a5) # 12163f1 <inertia_ok.12>
 8001e9d8:	4785                	li	a5,1
 8001e9da:	56a7e6e3          	bltu	a5,a0,8001f746 <.L362>
 				 controller.inertia_status = 2;
@@ -47174,7 +47174,7 @@ Disassembly of section .text.run_fsm_slow:
 			 else{
 				 controller.inertia_status = (inertia_fail != 0) ? inertia_fail : 5;
 8001e9de:	012167b7          	lui	a5,0x1216
-8001e9e2:	3ee78783          	lb	a5,1006(a5) # 12163ee <inertia_fail.11>
+8001e9e2:	3f278783          	lb	a5,1010(a5) # 12163f2 <inertia_fail.11>
 8001e9e6:	5a078de3          	beqz	a5,8001f7a0 <.L251>
 8001e9ea:	0ff7f813          	zext.b	a6,a5
 				 myprintf("\r\n  Inertia: failed (status %d, %u/%u runs ok) - keeping J = %.6f\r\n",
@@ -47220,7 +47220,7 @@ Disassembly of section .text.run_fsm_slow:
 8001ea30:	97ba                	add	a5,a5,a4
 			 inertia_phase = 3;
 8001ea32:	470d                	li	a4,3
-8001ea34:	3eea0623          	sb	a4,1004(s4)
+8001ea34:	3eea0823          	sb	a4,1008(s4)
 			 inertia_deadline = controller.loop_count + REBOOT_DELAY_CYCLES / 4;
 8001ea38:	36faa823          	sw	a5,880(s5) # 1216370 <inertia_deadline.10>
 
@@ -47240,7 +47240,7 @@ Disassembly of section .text.run_fsm_slow:
 		 request_fsm_state(fsmstate, MOTOR_MODE);
 	 }
 	 switch(cog_phase){
-8001ea48:	3faa4783          	lbu	a5,1018(s4) # 12163fa <cog_phase.8>
+8001ea48:	3fea4783          	lbu	a5,1022(s4) # 12163fe <cog_phase.8>
 8001ea4c:	4709                	li	a4,2
 8001ea4e:	78e78363          	beq	a5,a4,8001f1d4 <.L158>
 
@@ -47319,7 +47319,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eab6 <.LBB91>:
 	 motor_watchdog_feed();
 8001eab6:	7ffe6097          	auipc	ra,0x7ffe6
-8001eaba:	1b8080e7          	jalr	440(ra) # 4c6e <motor_watchdog_feed>
+8001eaba:	1ba080e7          	jalr	442(ra) # 4c70 <motor_watchdog_feed>
 
 8001eabe <.LVL186>:
 	 ok = preference_writer_save(&prefs);
@@ -47332,7 +47332,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eaca:	2c0503e3          	beqz	a0,8001f590 <.L370>
 	 motor_watchdog_feed();
 8001eace:	7ffe6097          	auipc	ra,0x7ffe6
-8001ead2:	1a0080e7          	jalr	416(ra) # 4c6e <motor_watchdog_feed>
+8001ead2:	1a2080e7          	jalr	418(ra) # 4c70 <motor_watchdog_feed>
 
 8001ead6 <.LBE91>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -47463,7 +47463,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eb8e <.LBB99>:
 	 motor_watchdog_feed();
 8001eb8e:	7ffe6097          	auipc	ra,0x7ffe6
-8001eb92:	0e0080e7          	jalr	224(ra) # 4c6e <motor_watchdog_feed>
+8001eb92:	0e2080e7          	jalr	226(ra) # 4c70 <motor_watchdog_feed>
 
 8001eb96 <.LVL196>:
 	 ok = preference_writer_save(&prefs);
@@ -47476,7 +47476,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eba2:	1c050be3          	beqz	a0,8001f578 <.L374>
 	 motor_watchdog_feed();
 8001eba6:	7ffe6097          	auipc	ra,0x7ffe6
-8001ebaa:	0c8080e7          	jalr	200(ra) # 4c6e <motor_watchdog_feed>
+8001ebaa:	0ca080e7          	jalr	202(ra) # 4c70 <motor_watchdog_feed>
 
 8001ebae <.LBE99>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -47542,7 +47542,7 @@ Disassembly of section .text.run_fsm_slow:
 		 myprintf("\r\n  Entering bootloader (CAN, 500 kbit/s, SYNC 0x128) in 0.5 s...\r\n");
 	 }
 	 if(reboot_armed && ((int32_t)((uint32_t)controller.loop_count - reboot_deadline) >= 0)){
-8001ebf6:	3e294783          	lbu	a5,994(s2) # 12163e2 <reboot_armed.3>
+8001ebf6:	3e694783          	lbu	a5,998(s2) # 12163e6 <reboot_armed.3>
 8001ebfa:	c7a1                	beqz	a5,8001ec42 <.L221>
 8001ebfc:	9b048793          	add	a5,s1,-1616
 8001ec00:	01216737          	lui	a4,0x1216
@@ -47553,9 +47553,9 @@ Disassembly of section .text.run_fsm_slow:
 		 reboot_armed = 0;
 		 if(reboot_mode == 1){_reboot_cookie = 0xDEADBEEF;}
 8001ec12:	012167b7          	lui	a5,0x1216
-8001ec16:	3e17c783          	lbu	a5,993(a5) # 12163e1 <reboot_mode.4>
+8001ec16:	3e57c783          	lbu	a5,997(a5) # 12163e5 <reboot_mode.4>
 		 reboot_armed = 0;
-8001ec1a:	3e090123          	sb	zero,994(s2)
+8001ec1a:	3e090323          	sb	zero,998(s2)
 		 if(reboot_mode == 1){_reboot_cookie = 0xDEADBEEF;}
 8001ec1e:	4705                	li	a4,1
 8001ec20:	10e786e3          	beq	a5,a4,8001f52c <.L379>
@@ -47565,7 +47565,7 @@ Disassembly of section .text.run_fsm_slow:
 8001ec2a:	b00717b7          	lui	a5,0xb0071
 8001ec2e:	0ad78793          	add	a5,a5,173 # b00710ad <__FLASH_segment_end__+0x2fc750ad>
 8001ec32:	01216737          	lui	a4,0x1216
-8001ec36:	3cf72823          	sw	a5,976(a4) # 12163d0 <_reboot_cookie>
+8001ec36:	3cf72a23          	sw	a5,980(a4) # 12163d4 <_reboot_cookie>
 
 8001ec3a <.L223>:
 		 (void)motor_irq_save();
@@ -47592,7 +47592,7 @@ Disassembly of section .text.run_fsm_slow:
 8001ec50:	3c07a023          	sw	zero,960(a5) # 12163c0 <cal_samples_printed.1>
 		 gear_probed = 0;			// 下次进标定重新探测副编码器
 8001ec54:	012167b7          	lui	a5,0x1216
-8001ec58:	3e0789a3          	sb	zero,1011(a5) # 12163f3 <gear_probed.2>
+8001ec58:	3e078ba3          	sb	zero,1015(a5) # 12163f7 <gear_probed.2>
 
 8001ec5c <.L232>:
 	 }
@@ -47740,13 +47740,13 @@ Disassembly of section .text.run_fsm_slow:
 8001ed2e:	479d                	li	a5,7
 8001ed30:	26f90d23          	sb	a5,634(s2)
 				 inertia_phase = 0;
-8001ed34:	3e0a0623          	sb	zero,1004(s4)
+8001ed34:	3e0a0823          	sb	zero,1008(s4)
 8001ed38:	b311                	j	8001ea3c <.L138>
 
 8001ed3a <.L380>:
 		 if(!gear_probed){
 8001ed3a:	012167b7          	lui	a5,0x1216
-8001ed3e:	3f37c703          	lbu	a4,1011(a5) # 12163f3 <gear_probed.2>
+8001ed3e:	3f77c703          	lbu	a4,1015(a5) # 12163f7 <gear_probed.2>
 8001ed42:	72070963          	beqz	a4,8001f474 <.L385>
 
 8001ed46 <.L225>:
@@ -47922,7 +47922,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eea6:	300507e3          	beqz	a0,8001f9b4 <.L386>
 					 myprintf("GEAR: capture failed (%d) - %s\r\n", gear_rc,
 8001eeaa:	012167b7          	lui	a5,0x1216
-8001eeae:	3f27c783          	lbu	a5,1010(a5) # 12163f2 <gear_ref_valid_flag>
+8001eeae:	3f67c783          	lbu	a5,1014(a5) # 12163f6 <gear_ref_valid_flag>
 8001eeb2:	2e078be3          	beqz	a5,8001f9a8 <.L252>
 8001eeb6:	8000e637          	lui	a2,0x8000e
 8001eeba:	a6060613          	add	a2,a2,-1440 # 8000da60 <.LC102>
@@ -47936,12 +47936,12 @@ Disassembly of section .text.run_fsm_slow:
 			 PRE_CALIBRATED = 1;
 8001eeca:	012167b7          	lui	a5,0x1216
 8001eece:	4705                	li	a4,1
-8001eed0:	3ee78223          	sb	a4,996(a5) # 12163e4 <pre_calibrated_flag>
+8001eed0:	3ee78423          	sb	a4,1000(a5) # 12163e8 <pre_calibrated_flag>
 
 8001eed4 <.LBB113>:
 	 motor_watchdog_feed();
 8001eed4:	7ffe6097          	auipc	ra,0x7ffe6
-8001eed8:	d9a080e7          	jalr	-614(ra) # 4c6e <motor_watchdog_feed>
+8001eed8:	d9c080e7          	jalr	-612(ra) # 4c70 <motor_watchdog_feed>
 
 8001eedc <.LVL230>:
 	 ok = preference_writer_save(&prefs);
@@ -47954,7 +47954,7 @@ Disassembly of section .text.run_fsm_slow:
 8001eee8:	2e050ae3          	beqz	a0,8001f9dc <.L387>
 	 motor_watchdog_feed();
 8001eeec:	7ffe6097          	auipc	ra,0x7ffe6
-8001eef0:	d82080e7          	jalr	-638(ra) # 4c6e <motor_watchdog_feed>
+8001eef0:	d84080e7          	jalr	-636(ra) # 4c70 <motor_watchdog_feed>
 
 8001eef4 <.L241>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -48067,7 +48067,7 @@ Disassembly of section .text.run_fsm_slow:
 		 reboot_mode = 2;
 8001efba:	4689                	li	a3,2
 8001efbc:	01216737          	lui	a4,0x1216
-8001efc0:	3ed700a3          	sb	a3,993(a4) # 12163e1 <reboot_mode.4>
+8001efc0:	3ed702a3          	sb	a3,997(a4) # 12163e5 <reboot_mode.4>
 		 reboot_deadline = (uint32_t)controller.loop_count + REBOOT_DELAY_CYCLES;
 8001efc4:	8000e537          	lui	a0,0x8000e
 8001efc8:	01216737          	lui	a4,0x1216
@@ -48076,7 +48076,7 @@ Disassembly of section .text.run_fsm_slow:
 8001efd0:	25450513          	add	a0,a0,596 # 8000e254 <.LC141>
 		 reboot_armed = 1;
 8001efd4:	4785                	li	a5,1
-8001efd6:	3ef90123          	sb	a5,994(s2)
+8001efd6:	3ef90323          	sb	a5,998(s2)
 		 myprintf("\r\n  Entering bootloader (CAN, 500 kbit/s, SYNC 0x128) in 0.5 s...\r\n");
 8001efda:	249000ef          	jal	8001fa22 <myprintf>
 
@@ -48112,14 +48112,14 @@ Disassembly of section .text.run_fsm_slow:
 		 reboot_mode = 1;
 8001f006:	8000e537          	lui	a0,0x8000e
 8001f00a:	01216737          	lui	a4,0x1216
-8001f00e:	3ed700a3          	sb	a3,993(a4) # 12163e1 <reboot_mode.4>
+8001f00e:	3ed702a3          	sb	a3,997(a4) # 12163e5 <reboot_mode.4>
 		 myprintf("\r\n  Entering ROM DFU bootloader in 0.5 s...\r\n");
 8001f012:	22450513          	add	a0,a0,548 # 8000e224 <.LC140>
 		 reboot_deadline = (uint32_t)controller.loop_count + REBOOT_DELAY_CYCLES;
 8001f016:	01216737          	lui	a4,0x1216
 8001f01a:	32f72223          	sw	a5,804(a4) # 1216324 <reboot_deadline.16>
 		 reboot_armed = 1;
-8001f01e:	3ed90123          	sb	a3,994(s2)
+8001f01e:	3ed90323          	sb	a3,998(s2)
 		 myprintf("\r\n  Entering ROM DFU bootloader in 0.5 s...\r\n");
 8001f022:	201000ef          	jal	8001fa22 <myprintf>
 
@@ -48151,13 +48151,13 @@ Disassembly of section .text.run_fsm_slow:
 8001f04a:	97ba                	add	a5,a5,a4
 		 reboot_mode = 0;
 8001f04c:	01216737          	lui	a4,0x1216
-8001f050:	3e0700a3          	sb	zero,993(a4) # 12163e1 <reboot_mode.4>
+8001f050:	3e0702a3          	sb	zero,997(a4) # 12163e5 <reboot_mode.4>
 		 reboot_deadline = (uint32_t)controller.loop_count + REBOOT_DELAY_CYCLES;
 8001f054:	01216737          	lui	a4,0x1216
 8001f058:	32f72223          	sw	a5,804(a4) # 1216324 <reboot_deadline.16>
 		 reboot_armed = 1;
 8001f05c:	4785                	li	a5,1
-8001f05e:	3ef90123          	sb	a5,994(s2)
+8001f05e:	3ef90323          	sb	a5,998(s2)
 8001f062:	b651                	j	8001ebe6 <.L218>
 
 8001f064 <.L369>:
@@ -48225,23 +48225,23 @@ Disassembly of section .text.run_fsm_slow:
 8001f0c2:	97ba                	add	a5,a5,a4
 		 inertia_started = 0;
 8001f0c4:	01216737          	lui	a4,0x1216
-8001f0c8:	3e0705a3          	sb	zero,1003(a4) # 12163eb <inertia_started.14>
+8001f0c8:	3e0707a3          	sb	zero,1007(a4) # 12163ef <inertia_started.14>
 		 inertia_tries = 0;
 8001f0cc:	01216737          	lui	a4,0x1216
-8001f0d0:	3e070523          	sb	zero,1002(a4) # 12163ea <inertia_tries.13>
+8001f0d0:	3e070723          	sb	zero,1006(a4) # 12163ee <inertia_tries.13>
 		 inertia_phase = 1;
 8001f0d4:	01216737          	lui	a4,0x1216
 8001f0d8:	4685                	li	a3,1
 		 inertia_ok = 0;
 8001f0da:	01216ab7          	lui	s5,0x1216
-8001f0de:	3e0706a3          	sb	zero,1005(a4) # 12163ed <inertia_ok.12>
+8001f0de:	3e0708a3          	sb	zero,1009(a4) # 12163f1 <inertia_ok.12>
 		 inertia_deadline = controller.loop_count + REBOOT_DELAY_CYCLES / 4;	/* 0.125 s 等到门极 */
 8001f0e2:	01216737          	lui	a4,0x1216
 8001f0e6:	36faa823          	sw	a5,880(s5) # 1216370 <inertia_deadline.10>
 		 inertia_phase = 1;
-8001f0ea:	3eda0623          	sb	a3,1004(s4)
+8001f0ea:	3eda0823          	sb	a3,1008(s4)
 		 inertia_fail = 0;
-8001f0ee:	3e070723          	sb	zero,1006(a4) # 12163ee <inertia_fail.11>
+8001f0ee:	3e070923          	sb	zero,1010(a4) # 12163f2 <inertia_fail.11>
 		 controller.inertia_status = 1;
 8001f0f2:	26d91d23          	sh	a3,634(s2)
 
@@ -48340,14 +48340,14 @@ Disassembly of section .text.run_fsm_slow:
 8001f19c:	97b6                	add	a5,a5,a3
 		 cog_started = 0;
 8001f19e:	01216b37          	lui	s6,0x1216
-8001f1a2:	3e070ca3          	sb	zero,1017(a4) # 12163f9 <cog_started.7>
+8001f1a2:	3e070ea3          	sb	zero,1021(a4) # 12163fd <cog_started.7>
 		 cog_last_print = 0;
 8001f1a6:	01216737          	lui	a4,0x1216
 8001f1aa:	18071323          	sh	zero,390(a4) # 1216186 <cog_last_print.6>
 		 cog_deadline = (uint32_t)controller.loop_count + REBOOT_DELAY_CYCLES / 4;	/* 0.125 s 等到门极 */
 8001f1ae:	38fb2c23          	sw	a5,920(s6) # 1216398 <cog_deadline.5>
 		 cog_phase = 1;
-8001f1b2:	3eca0d23          	sb	a2,1018(s4)
+8001f1b2:	3eca0f23          	sb	a2,1022(s4)
 
 8001f1b6 <.LBB132>:
 	 uint32_t primask = motor_irq_save();
@@ -48364,7 +48364,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f1c8 <.LBE132>:
 	 switch(cog_phase){
-8001f1c8:	3faa4783          	lbu	a5,1018(s4)
+8001f1c8:	3fea4783          	lbu	a5,1022(s4)
 8001f1cc:	4709                	li	a4,2
 
 8001f1ce <.LBB135>:
@@ -48384,7 +48384,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f1e0:	000ac703          	lbu	a4,0(s5)
 				 if(!cog_started){
 8001f1e4:	01216bb7          	lui	s7,0x1216
-8001f1e8:	3f9bc783          	lbu	a5,1017(s7) # 12163f9 <cog_started.7>
+8001f1e8:	3fdbc783          	lbu	a5,1021(s7) # 12163fd <cog_started.7>
 			 if(cogging_cal.state != COG_CAL_IDLE){
 8001f1ec:	22070863          	beqz	a4,8001f41c <.L164>
 				 if(!cog_started){
@@ -48472,7 +48472,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f290 <.LVL270>:
 8001f290:	4b0a                	lw	s6,128(sp)
 				 cog_phase = 3;
-8001f292:	3eea0d23          	sb	a4,1018(s4)
+8001f292:	3eea0f23          	sb	a4,1022(s4)
 				 cog_deadline = now + REBOOT_DELAY_CYCLES / 4;
 8001f296:	fe4ff06f          	j	8001ea7a <.L162>
 
@@ -48494,7 +48494,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f2bc:	012166b7          	lui	a3,0x1216
 8001f2c0:	4605                	li	a2,1
 				 inertia_started = 0;
-8001f2c2:	3e0685a3          	sb	zero,1003(a3) # 12163eb <inertia_started.14>
+8001f2c2:	3e0687a3          	sb	zero,1007(a3) # 12163ef <inertia_started.14>
 				 inertia_phase = 2;
 8001f2c6:	4689                	li	a3,2
 				 controller.inertia_state = INERTIA_IDLE;	/* 上一轮若卡在非 IDLE，这里兜底复位 */
@@ -48504,7 +48504,7 @@ Disassembly of section .text.run_fsm_slow:
 				 controller.inertia_req = 1;
 8001f2d0:	26c90e23          	sb	a2,636(s2)
 				 inertia_phase = 2;
-8001f2d4:	3eda0623          	sb	a3,1004(s4)
+8001f2d4:	3eda0823          	sb	a3,1008(s4)
 				 inertia_deadline = controller.loop_count + REBOOT_DELAY_CYCLES / 2;
 8001f2d8:	36f72823          	sw	a5,880(a4)
 8001f2dc:	f60ff06f          	j	8001ea3c <.L138>
@@ -48592,7 +48592,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f366 <.L160>:
 			 cog_phase = 0;
-8001f366:	3e0a0d23          	sb	zero,1018(s4)
+8001f366:	3e0a0f23          	sb	zero,1022(s4)
 			 break;
 8001f36a:	f10ff06f          	j	8001ea7a <.L162>
 
@@ -48609,9 +48609,9 @@ Disassembly of section .text.run_fsm_slow:
 8001f388 <.L175>:
 				 cog_phase = 0;
 8001f388:	012167b7          	lui	a5,0x1216
-8001f38c:	3e0a0d23          	sb	zero,1018(s4)
+8001f38c:	3e0a0f23          	sb	zero,1022(s4)
 				 cog_started = 0;
-8001f390:	3e078ca3          	sb	zero,1017(a5) # 12163f9 <cog_started.7>
+8001f390:	3e078ea3          	sb	zero,1021(a5) # 12163fd <cog_started.7>
 8001f394:	ee6ff06f          	j	8001ea7a <.L162>
 
 8001f398 <.L373>:
@@ -48630,7 +48630,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f3ac <.L135>:
 			 inertia_phase = 0;
-8001f3ac:	3e0a0623          	sb	zero,1004(s4)
+8001f3ac:	3e0a0823          	sb	zero,1008(s4)
 			 break;
 8001f3b0:	e8cff06f          	j	8001ea3c <.L138>
 
@@ -48642,9 +48642,9 @@ Disassembly of section .text.run_fsm_slow:
 8001f3bc <.L156>:
 				 inertia_phase = 0;
 8001f3bc:	012167b7          	lui	a5,0x1216
-8001f3c0:	3e0a0623          	sb	zero,1004(s4)
+8001f3c0:	3e0a0823          	sb	zero,1008(s4)
 				 inertia_started = 0;
-8001f3c4:	3e0785a3          	sb	zero,1003(a5) # 12163eb <inertia_started.14>
+8001f3c4:	3e0787a3          	sb	zero,1007(a5) # 12163ef <inertia_started.14>
 8001f3c8:	e74ff06f          	j	8001ea3c <.L138>
 
 8001f3cc <.L372>:
@@ -48656,7 +48656,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f3d8 <.LBB141>:
 	 motor_watchdog_feed();
 8001f3d8:	7ffe6097          	auipc	ra,0x7ffe6
-8001f3dc:	896080e7          	jalr	-1898(ra) # 4c6e <motor_watchdog_feed>
+8001f3dc:	898080e7          	jalr	-1896(ra) # 4c70 <motor_watchdog_feed>
 
 8001f3e0 <.LVL286>:
 	 ok = preference_writer_save(&prefs);
@@ -48669,7 +48669,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f3ec:	28050163          	beqz	a0,8001f66e <.L395>
 	 motor_watchdog_feed();
 8001f3f0:	7ffe6097          	auipc	ra,0x7ffe6
-8001f3f4:	87e080e7          	jalr	-1922(ra) # 4c6e <motor_watchdog_feed>
+8001f3f4:	880080e7          	jalr	-1920(ra) # 4c70 <motor_watchdog_feed>
 
 8001f3f8 <.LBE141>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -48742,7 +48742,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f474 <.L385>:
 			 gear_probed = 1;
-8001f474:	3f5789a3          	sb	s5,1011(a5)
+8001f474:	3f578ba3          	sb	s5,1015(a5)
 			 int gear_present = ps_sec_probe();
 8001f478:	3a2010ef          	jal	8002081a <ps_sec_probe>
 
@@ -48811,7 +48811,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f4ea:	963e                	add	a2,a2,a5
 					 inertia_started = 1;
 8001f4ec:	012167b7          	lui	a5,0x1216
-8001f4f0:	3ee685a3          	sb	a4,1003(a3)
+8001f4f0:	3ee687a3          	sb	a4,1007(a3)
 					 inertia_deadline = controller.loop_count + 4u * REBOOT_DELAY_CYCLES;
 8001f4f4:	36c7a823          	sw	a2,880(a5) # 1216370 <inertia_deadline.10>
 			 if(!done){break;}
@@ -48827,7 +48827,7 @@ Disassembly of section .text.run_fsm_slow:
 					 cog_started = 1;
 8001f50e:	01216b37          	lui	s6,0x1216
 8001f512:	4705                	li	a4,1
-8001f514:	3eeb8ca3          	sb	a4,1017(s7)
+8001f514:	3eeb8ea3          	sb	a4,1021(s7)
 					 cog_deadline = (uint32_t)controller.loop_count + COGGING_TIMEOUT_CYCLES;
 8001f518:	38fb2c23          	sw	a5,920(s6) # 1216398 <cog_deadline.5>
 8001f51c:	b1c5                	j	8001f1fc <.L165>
@@ -48846,7 +48846,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f52c:	deadc7b7          	lui	a5,0xdeadc
 8001f530:	eef78793          	add	a5,a5,-273 # deadbeef <__FLASH_segment_end__+0x5e6dfeef>
 8001f534:	01216737          	lui	a4,0x1216
-8001f538:	3cf72823          	sw	a5,976(a4) # 12163d0 <_reboot_cookie>
+8001f538:	3cf72a23          	sw	a5,980(a4) # 12163d4 <_reboot_cookie>
 8001f53c:	efeff06f          	j	8001ec3a <.L223>
 
 8001f540 <.L364>:
@@ -48861,7 +48861,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f552:	2cf68e23          	sb	a5,732(a3)
 				 cog_phase = 2;
 8001f556:	012167b7          	lui	a5,0x1216
-8001f55a:	3eba0d23          	sb	a1,1018(s4)
+8001f55a:	3eba0f23          	sb	a1,1022(s4)
 				 cog_deadline = (uint32_t)controller.loop_count + COGGING_TIMEOUT_CYCLES;
 8001f55e:	38c7ac23          	sw	a2,920(a5) # 1216398 <cog_deadline.5>
 8001f562:	d18ff06f          	j	8001ea7a <.L162>
@@ -48886,7 +48886,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f582 <.LVL311>:
 	 motor_watchdog_feed();
 8001f582:	7ffe5097          	auipc	ra,0x7ffe5
-8001f586:	6ec080e7          	jalr	1772(ra) # 4c6e <motor_watchdog_feed>
+8001f586:	6ee080e7          	jalr	1774(ra) # 4c70 <motor_watchdog_feed>
 
 8001f58a <.LBE150>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -48902,7 +48902,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f59a <.LVL315>:
 	 motor_watchdog_feed();
 8001f59a:	7ffe5097          	auipc	ra,0x7ffe5
-8001f59e:	6d4080e7          	jalr	1748(ra) # 4c6e <motor_watchdog_feed>
+8001f59e:	6d6080e7          	jalr	1750(ra) # 4c70 <motor_watchdog_feed>
 
 8001f5a2 <.LBE151>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -48959,13 +48959,13 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f602 <.LVL322>:
 			 inertia_started = 0;
-8001f602:	3e0685a3          	sb	zero,1003(a3)
+8001f602:	3e0687a3          	sb	zero,1007(a3)
 8001f606:	4715                	li	a4,5
 
 8001f608 <.L142>:
 				 inertia_fail = controller.inertia_run_code;
 8001f608:	012167b7          	lui	a5,0x1216
-8001f60c:	3ee78723          	sb	a4,1006(a5) # 12163ee <inertia_fail.11>
+8001f60c:	3ee78923          	sb	a4,1010(a5) # 12163f2 <inertia_fail.11>
 8001f610:	b9cff06f          	j	8001e9ac <.L146>
 
 8001f614 <.L365>:
@@ -48983,7 +48983,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f62c <.LVL323>:
 				 cog_phase = 0;
-8001f62c:	3e0a0d23          	sb	zero,1018(s4)
+8001f62c:	3e0a0f23          	sb	zero,1022(s4)
 8001f630:	c4aff06f          	j	8001ea7a <.L162>
 
 8001f634 <.L393>:
@@ -49014,7 +49014,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f65a:	26f90e23          	sb	a5,636(s2)
 				 inertia_phase = 2;
 8001f65e:	012167b7          	lui	a5,0x1216
-8001f662:	3eda0623          	sb	a3,1004(s4)
+8001f662:	3eda0823          	sb	a3,1008(s4)
 				 inertia_deadline = controller.loop_count + REBOOT_DELAY_CYCLES / 2;	/* 0.25 s 内要启动 */
 8001f666:	36e7a823          	sw	a4,880(a5) # 1216370 <inertia_deadline.10>
 8001f66a:	bd2ff06f          	j	8001ea3c <.L138>
@@ -49028,7 +49028,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f678 <.LVL331>:
 	 motor_watchdog_feed();
 8001f678:	7ffe5097          	auipc	ra,0x7ffe5
-8001f67c:	5f6080e7          	jalr	1526(ra) # 4c6e <motor_watchdog_feed>
+8001f67c:	5f8080e7          	jalr	1528(ra) # 4c70 <motor_watchdog_feed>
 
 8001f680 <.LBE155>:
 			 fsmstate->save_status = save_preferences() ? 1 : 3;
@@ -49141,7 +49141,7 @@ Disassembly of section .text.run_fsm_slow:
 
 8001f738 <.LVL342>:
 			                        && (cogging_cal.status != COG_STATUS_RUNNING));
-8001f738:	3f9bc783          	lbu	a5,1017(s7)
+8001f738:	3fdbc783          	lbu	a5,1021(s7)
 			 uint32_t now = (uint32_t)controller.loop_count;
 8001f73c:	0c092b83          	lw	s7,192(s2)
 
@@ -49234,7 +49234,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f7d0:	97ba                	add	a5,a5,a4
 				 inertia_phase = 4;
 8001f7d2:	4711                	li	a4,4
-8001f7d4:	3eea0623          	sb	a4,1004(s4)
+8001f7d4:	3eea0823          	sb	a4,1008(s4)
 				 inertia_deadline = controller.loop_count + (REBOOT_DELAY_CYCLES * 3u) / 4u;	/* 0.375 s */
 8001f7d8:	36faa823          	sw	a5,880(s5)
 				 break;
@@ -49497,7 +49497,7 @@ Disassembly of section .text.run_fsm_slow:
 8001f9e8 <.LBB122>:
 	 motor_watchdog_feed();
 8001f9e8:	7ffe5097          	auipc	ra,0x7ffe5
-8001f9ec:	286080e7          	jalr	646(ra) # 4c6e <motor_watchdog_feed>
+8001f9ec:	288080e7          	jalr	648(ra) # 4c70 <motor_watchdog_feed>
 
 8001f9f0 <.LVL375>:
 	 return ok;
@@ -49651,9 +49651,8 @@ int main(void)
 8001fa98:	ef5c                	fsw	fa5,28(a4)
 
 8001fa9a <.LBB128>:
+    if (EN_ENC_LINEARIZATION)
         memcpy(comm_encoder.offset_lut, &ENCODER_LUT, sizeof(comm_encoder.offset_lut));
-    // HPM_IOC->PAD[IOC_PAD_PA29].FUNC_CTL = IOC_PA29_FUNC_CTL_GPIO_A_29;
-    // gpio_set_pin_output(HPM_GPIO0, 0, 29);
     led1_on();
     led2_on();
     pmsm_adc_init();
@@ -49733,7 +49732,7 @@ int main(void)
     set_dtc(&controller);
 8001fb00:	9b048513          	add	a0,s1,-1616
 8001fb04:	7ffe5097          	auipc	ra,0x7ffe5
-8001fb08:	060080e7          	jalr	96(ra) # 4b64 <set_dtc>
+8001fb08:	062080e7          	jalr	98(ra) # 4b66 <set_dtc>
 
 8001fb0c <.LVL93>:
     while (offset_samples < 60000U) {}
@@ -49792,7 +49791,7 @@ int main(void)
 
 8001fb66 <.LVL100>:
 8001fb66:	6795                	lui	a5,0x5
-8001fb68:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+8001fb68:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 8001fb6c:	02f55733          	divu	a4,a0,a5
 8001fb70:	0120b7b7          	lui	a5,0x120b
 8001fb74:	c9878793          	add	a5,a5,-872 # 120ac98 <isr_timing>
@@ -49801,7 +49800,7 @@ int main(void)
 8001fb7a:	c3c4                	sw	s1,4(a5)
     control_ready = true;
 8001fb7c:	012167b7          	lui	a5,0x1216
-8001fb80:	3e978b23          	sb	s1,1014(a5) # 12163f6 <control_ready>
+8001fb80:	3e978d23          	sb	s1,1018(a5) # 12163fa <control_ready>
 
 8001fb84 <.L59>:
             uint8_t ch = uart_read_byte(BOARD_CONSOLE_UART_BASE);
@@ -51909,7 +51908,7 @@ void motion_tune_gains(ControllerStruct *controller)
 80020732:	f3f4                	fsw	fa3,100(a5)
 	update_pos_fault_suggest(controller);
 80020734:	7ffe4317          	auipc	t1,0x7ffe4
-80020738:	23230067          	jr	562(t1) # 4966 <update_pos_fault_suggest>
+80020738:	23430067          	jr	564(t1) # 4968 <update_pos_fault_suggest>
 
 8002073c <.L317>:
 }
@@ -51964,7 +51963,7 @@ void motion_tune_gains(ControllerStruct *controller)
 80020774:	f3f4                	fsw	fa3,100(a5)
 	update_pos_fault_suggest(controller);
 80020776:	7ffe4317          	auipc	t1,0x7ffe4
-8002077a:	1f030067          	jr	496(t1) # 4966 <update_pos_fault_suggest>
+8002077a:	1f230067          	jr	498(t1) # 4968 <update_pos_fault_suggest>
 
 8002077e <.L331>:
 8002077e:	fdc1a607          	flw	fa2,-36(gp) # 80005304 <.Lmerged_single+0x2c0>
@@ -51986,7 +51985,7 @@ Disassembly of section .text.ps_sample:
 80020792 <ps_sample>:
 	ps_finish_sample(encoder, dt);
 80020792:	7ffe3317          	auipc	t1,0x7ffe3
-80020796:	b9a30067          	jr	-1126(t1) # 332c <ps_finish_sample>
+80020796:	b9c30067          	jr	-1124(t1) # 332e <ps_finish_sample>
 
 Disassembly of section .text.ps_print:
 
@@ -52094,7 +52093,7 @@ int ps_sec_probe(void){
 
 80020834 <.LBB295>:
 80020834:	7ffe4097          	auipc	ra,0x7ffe4
-80020838:	c72080e7          	jalr	-910(ra) # 44a6 <motor_encoder_read>
+80020838:	c74080e7          	jalr	-908(ra) # 44a8 <motor_encoder_read>
 
 8002083c <.LVL255>:
 8002083c:	842a                	mv	s0,a0
@@ -52126,7 +52125,7 @@ int ps_sec_probe(void){
 
 80020852 <.LBB307>:
 80020852:	7ffe4097          	auipc	ra,0x7ffe4
-80020856:	c54080e7          	jalr	-940(ra) # 44a6 <motor_encoder_read>
+80020856:	c56080e7          	jalr	-938(ra) # 44a8 <motor_encoder_read>
 
 8002085a <.LVL262>:
 8002085a:	842a                	mv	s0,a0
@@ -52572,7 +52571,7 @@ int preference_writer_save(PreferenceWriter *pr){
 80020ab4 <.LBE44>:
     motor_watchdog_feed();
 80020ab4:	7ffe4097          	auipc	ra,0x7ffe4
-80020ab8:	1ba080e7          	jalr	442(ra) # 4c6e <motor_watchdog_feed>
+80020ab8:	1bc080e7          	jalr	444(ra) # 4c70 <motor_watchdog_feed>
 
 80020abc <.LBB48>:
 80020abc:	f14c2783          	lw	a5,-236(s8) # 2001ff14 <_extram_size+0x1e01ff14>
@@ -52638,7 +52637,7 @@ int preference_writer_save(PreferenceWriter *pr){
 80020b16 <.LVL61>:
     motor_watchdog_feed();
 80020b16:	7ffe4097          	auipc	ra,0x7ffe4
-80020b1a:	158080e7          	jalr	344(ra) # 4c6e <motor_watchdog_feed>
+80020b1a:	15a080e7          	jalr	346(ra) # 4c70 <motor_watchdog_feed>
 
 80020b1e <.LVL62>:
     if(!ok){return 0;}		// caller keeps the previous block as the active one
@@ -52700,7 +52699,7 @@ int preference_writer_save(PreferenceWriter *pr){
 80020b66 <.LVL71>:
     motor_watchdog_feed();
 80020b66:	7ffe4097          	auipc	ra,0x7ffe4
-80020b6a:	108080e7          	jalr	264(ra) # 4c6e <motor_watchdog_feed>
+80020b6a:	10a080e7          	jalr	266(ra) # 4c70 <motor_watchdog_feed>
 
 80020b6e <.LVL72>:
 80020b6e:	4bf2                	lw	s7,28(sp)
@@ -53529,10 +53528,10 @@ void config_apply_limits(void){
 	if(TORQUE_LIM > 100.0f){TORQUE_LIM = 100.0f;}
 	if(FET_TEMP_EN > 1){FET_TEMP_EN = 1;}
 80020fb6:	012167b7          	lui	a5,0x1216
-80020fba:	3f47c683          	lbu	a3,1012(a5) # 12163f4 <fet_temp_en_flag>
+80020fba:	3f87c683          	lbu	a3,1016(a5) # 12163f8 <fet_temp_en_flag>
 80020fbe:	4705                	li	a4,1
 80020fc0:	00d77463          	bgeu	a4,a3,80020fc8 <.L170>
-80020fc4:	3ee78a23          	sb	a4,1012(a5)
+80020fc4:	3ee78c23          	sb	a4,1016(a5)
 
 80020fc8 <.L170>:
 	if(!isfinite(FET_TEMP_LO)){FET_TEMP_LO = 75.0f;}
@@ -53563,10 +53562,10 @@ void config_apply_limits(void){
 	if(FET_TEMP_HI > 200.0f){FET_TEMP_HI = 200.0f;}
 	if(MOT_TEMP_EN > 1){MOT_TEMP_EN = 1;}
 80020ff0:	012167b7          	lui	a5,0x1216
-80020ff4:	3e97c683          	lbu	a3,1001(a5) # 12163e9 <mot_temp_en_flag>
+80020ff4:	3ed7c683          	lbu	a3,1005(a5) # 12163ed <mot_temp_en_flag>
 80020ff8:	4705                	li	a4,1
 80020ffa:	00d77463          	bgeu	a4,a3,80021002 <.L181>
-80020ffe:	3ee784a3          	sb	a4,1001(a5)
+80020ffe:	3ee786a3          	sb	a4,1005(a5)
 
 80021002 <.L181>:
 	if(!isfinite(MOT_TEMP_LO)){MOT_TEMP_LO = 75.0f;}
@@ -53597,10 +53596,10 @@ void config_apply_limits(void){
 	if(MOT_TEMP_HI > 200.0f){MOT_TEMP_HI = 200.0f;}
 	if(PRE_CALIBRATED > 1){PRE_CALIBRATED = 1;}
 8002102a:	012167b7          	lui	a5,0x1216
-8002102e:	3e47c683          	lbu	a3,996(a5) # 12163e4 <pre_calibrated_flag>
+8002102e:	3e87c683          	lbu	a3,1000(a5) # 12163e8 <pre_calibrated_flag>
 80021032:	4705                	li	a4,1
 80021034:	00d77463          	bgeu	a4,a3,8002103c <.L192>
-80021038:	3ee78223          	sb	a4,996(a5)
+80021038:	3ee78423          	sb	a4,1000(a5)
 
 8002103c <.L192>:
 	if(!isfinite(DECEL_LIMIT)){DECEL_LIMIT = 200.0f;}
@@ -53704,18 +53703,18 @@ void config_apply_limits(void){
 	if(GEAR_ZERO_PHASE > 1.0f){GEAR_ZERO_PHASE = 1.0f;}
 	if(GEAR_REF_VALID > 1){GEAR_REF_VALID = 1;}
 800210ea:	012167b7          	lui	a5,0x1216
-800210ee:	3f27c683          	lbu	a3,1010(a5) # 12163f2 <gear_ref_valid_flag>
+800210ee:	3f67c683          	lbu	a3,1014(a5) # 12163f6 <gear_ref_valid_flag>
 800210f2:	4705                	li	a4,1
 800210f4:	00d77463          	bgeu	a4,a3,800210fc <.L221>
-800210f8:	3ee78923          	sb	a4,1010(a5)
+800210f8:	3ee78b23          	sb	a4,1014(a5)
 
 800210fc <.L221>:
 	if(GEAR_SEC_REVERSED > 1){GEAR_SEC_REVERSED = 1;}
 800210fc:	012167b7          	lui	a5,0x1216
-80021100:	3f17c683          	lbu	a3,1009(a5) # 12163f1 <gear_sec_reversed_flag>
+80021100:	3f57c683          	lbu	a3,1013(a5) # 12163f5 <gear_sec_reversed_flag>
 80021104:	4705                	li	a4,1
 80021106:	00d77463          	bgeu	a4,a3,8002110e <.L222>
-8002110a:	3ee788a3          	sb	a4,1009(a5)
+8002110a:	3ee78aa3          	sb	a4,1013(a5)
 
 8002110e <.L222>:
 	if(!isfinite(VEL_RAMP_RATE)){VEL_RAMP_RATE = 0.0f;}
@@ -53774,18 +53773,18 @@ void config_apply_limits(void){
 	if(TRAP_DECEL_LIMIT > 100000.0f){TRAP_DECEL_LIMIT = 100000.0f;}
 	if(COGGING_EN > 1){COGGING_EN = 1;}
 8002115e:	012167b7          	lui	a5,0x1216
-80021162:	3f87c683          	lbu	a3,1016(a5) # 12163f8 <cogging_en_flag>
+80021162:	3fc7c683          	lbu	a3,1020(a5) # 12163fc <cogging_en_flag>
 80021166:	4705                	li	a4,1
 80021168:	00d77463          	bgeu	a4,a3,80021170 <.L243>
-8002116c:	3ee78c23          	sb	a4,1016(a5)
+8002116c:	3ee78e23          	sb	a4,1020(a5)
 
 80021170 <.L243>:
 	if(COGGING_VALID > 1){COGGING_VALID = 1;}
 80021170:	012167b7          	lui	a5,0x1216
-80021174:	3f77c683          	lbu	a3,1015(a5) # 12163f7 <cogging_valid_flag>
+80021174:	3fb7c683          	lbu	a3,1019(a5) # 12163fb <cogging_valid_flag>
 80021178:	4705                	li	a4,1
 8002117a:	00d77463          	bgeu	a4,a3,80021182 <.L244>
-8002117e:	3ee78ba3          	sb	a4,1015(a5)
+8002117e:	3ee78da3          	sb	a4,1019(a5)
 
 80021182 <.L244>:
 	if(!isfinite(COG_GAIN)){COG_GAIN = 1.0f;}
@@ -53979,10 +53978,10 @@ void config_apply_limits(void){
 	if(VEL_EST_NOISE > 0.05f){VEL_EST_NOISE = 0.05f;}
 	if(VEL_SCHED_EN > 1){VEL_SCHED_EN = 1;}
 800212aa:	012167b7          	lui	a5,0x1216
-800212ae:	4077c683          	lbu	a3,1031(a5) # 1216407 <vel_sched_en_flag>
+800212ae:	40b7c683          	lbu	a3,1035(a5) # 121640b <vel_sched_en_flag>
 800212b2:	4705                	li	a4,1
 800212b4:	00d77463          	bgeu	a4,a3,800212bc <.L305>
-800212b8:	40e783a3          	sb	a4,1031(a5)
+800212b8:	40e785a3          	sb	a4,1035(a5)
 
 800212bc <.L305>:
 	if(!isfinite(VEL_CTRL_NOISE)){VEL_CTRL_NOISE = 0.02f;}
@@ -54039,10 +54038,10 @@ void config_apply_limits(void){
 	if(DITHER_V_MAX > 20.0f){DITHER_V_MAX = 20.0f;}
 	if(MTPA_EN > 1){MTPA_EN = 1;}
 8002130c:	012167b7          	lui	a5,0x1216
-80021310:	3e87c683          	lbu	a3,1000(a5) # 12163e8 <mtpa_en_flag>
+80021310:	3ec7c683          	lbu	a3,1004(a5) # 12163ec <mtpa_en_flag>
 80021314:	4705                	li	a4,1
 80021316:	00d77463          	bgeu	a4,a3,8002131e <.L326>
-8002131a:	3ee78423          	sb	a4,1000(a5)
+8002131a:	3ee78623          	sb	a4,1004(a5)
 
 8002131e <.L326>:
 	if(!isfinite(MTPA_ID_FRAC)){MTPA_ID_FRAC = 0.9f;}
@@ -54150,10 +54149,10 @@ void config_apply_limits(void){
 	if(STALL_I_FRAC > 1.0f){STALL_I_FRAC = 1.0f;}
 	if(OVERLOAD_EN > 1){OVERLOAD_EN = 1;}
 800213ce:	012167b7          	lui	a5,0x1216
-800213d2:	3e57c683          	lbu	a3,997(a5) # 12163e5 <overload_en_flag>
+800213d2:	3e97c683          	lbu	a3,1001(a5) # 12163e9 <overload_en_flag>
 800213d6:	4705                	li	a4,1
 800213d8:	00d77463          	bgeu	a4,a3,800213e0 <.L358>
-800213dc:	3ee782a3          	sb	a4,997(a5)
+800213dc:	3ee784a3          	sb	a4,1001(a5)
 
 800213e0 <.L358>:
 	if(!isfinite(OVERLOAD_CURRENT)){OVERLOAD_CURRENT = 0.0f;}
@@ -54338,7 +54337,7 @@ void config_apply_limits(void){
 800214f8 <.L268>:
 	if(COG_SWEEP_MS > 20000){COG_SWEEP_MS = 20000;}
 800214f8:	6795                	lui	a5,0x5
-800214fa:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x192>
+800214fa:	e2078793          	add	a5,a5,-480 # 4e20 <__ILM_segment_used_end__+0x190>
 800214fe:	d2e7d0e3          	bge	a5,a4,8002121e <.L269>
 	if(!isfinite(MIT_TAU_MAX)){MIT_TAU_MAX = 100.0f;}
 80021502:	0d842507          	flw	fa0,216(s0)
@@ -55915,7 +55914,7 @@ Disassembly of section .text.stall_reset:
 	reset_req = 1;
 80022132:	012167b7          	lui	a5,0x1216
 80022136:	4705                	li	a4,1
-80022138:	3ee78023          	sb	a4,992(a5) # 12163e0 <reset_req>
+80022138:	3ee78223          	sb	a4,996(a5) # 12163e4 <reset_req>
 }
 8002213c:	8082                	ret
 
@@ -55946,7 +55945,7 @@ Disassembly of section .text.overload_state:
 80022166 <overload_state>:
 	if (!OVERLOAD_EN) { st &= (uint8_t)~ML_OL_ACTIVE; }
 80022166:	012167b7          	lui	a5,0x1216
-8002216a:	3e57c783          	lbu	a5,997(a5) # 12163e5 <overload_en_flag>
+8002216a:	3e97c783          	lbu	a5,1001(a5) # 12163e9 <overload_en_flag>
 	uint8_t st = det.flags;
 8002216e:	01216737          	lui	a4,0x1216
 80022172:	2fc74503          	lbu	a0,764(a4) # 12162fc <det+0x4>
@@ -55972,7 +55971,7 @@ void overload_poll(void)
 	float cap;
 
 	if (!have_prev) {
-80022184:	3f07c683          	lbu	a3,1008(a5) # 12163f0 <have_prev>
+80022184:	3f47c683          	lbu	a3,1012(a5) # 12163f4 <have_prev>
 {
 80022188:	d4a2                	sw	s0,104(sp)
 	uint32_t now = (uint32_t)controller.loop_count;
@@ -56092,7 +56091,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 	prev_flags = det.flags;
 80022222:	2f870a13          	add	s4,a4,760 # 12162f8 <det>
 	a.enabled = (uint8_t)((OVERLOAD_EN != 0) ? 1 : 0);
-80022226:	3e5ac903          	lbu	s2,997(s5) # 12163e5 <overload_en_flag>
+80022226:	3e9ac903          	lbu	s2,1001(s5) # 12163e9 <overload_en_flag>
 	prev_flags = det.flags;
 8002222a:	004a4b03          	lbu	s6,4(s4) # 1004 <.L434+0x10>
 
@@ -56114,7 +56113,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 
 80022250 <.L230>:
 	if (!OVERLOAD_EN) { warn_event = 0; }
-80022250:	3e5ac783          	lbu	a5,997(s5)
+80022250:	3e9ac783          	lbu	a5,1001(s5)
 
 80022254 <.LBB79>:
 	    || !isfinite(a->foldback) || !isfinite(a->i_max)) {
@@ -56224,7 +56223,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 
 800222fe <.L105>:
 	controller.i_overload_cap = OVERLOAD_EN ? cap : I_MAX;
-800222fe:	3e5ac783          	lbu	a5,997(s5)
+800222fe:	3e9ac783          	lbu	a5,1001(s5)
 80022302:	e391                	bnez	a5,80022306 <.L106>
 80022304:	64c0                	flw	fs0,12(s1)
 
@@ -56266,7 +56265,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 80022344:	4705                	li	a4,1
 
 80022346 <.LVL46>:
-80022346:	3ee78823          	sb	a4,1008(a5)
+80022346:	3ee78a23          	sb	a4,1012(a5)
 }
 8002234a:	6165                	add	sp,sp,112
 8002234c:	8082                	ret
@@ -56671,7 +56670,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 
 800225b2 <.L89>:
 	if (!OVERLOAD_EN) { warn_event = 0; }
-800225b2:	3e5ac703          	lbu	a4,997(s5)
+800225b2:	3e9ac703          	lbu	a4,1001(s5)
 800225b6:	00fa0223          	sb	a5,4(s4)
 
 800225ba <.LBB116>:
@@ -56710,7 +56709,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 800225f0:	004a4983          	lbu	s3,4(s4)
 
 800225f4 <.L52>:
-800225f4:	3e5ac703          	lbu	a4,997(s5)
+800225f4:	3e9ac703          	lbu	a4,1001(s5)
 
 800225f8 <.LBB121>:
 		s->flags |= ML_OL_INVALID;
@@ -56822,7 +56821,7 @@ static inline uint8_t ml_overload_step(const ml_overload_args *a, ml_overload_t 
 
 800226b4 <.LBE126>:
 	if (!OVERLOAD_EN) { warn_event = 0; }
-800226b4:	3e5ac703          	lbu	a4,997(s5)
+800226b4:	3e9ac703          	lbu	a4,1001(s5)
 
 800226b8 <.LBB127>:
 800226b8:	9bc5                	and	a5,a5,-15
@@ -58465,7 +58464,7 @@ static inline ewdg_refresh_unlock_method_t ewdg_get_refresh_unlock_method(EWDG_T
 80022f84:	6715                	lui	a4,0x5
 
 80022f86 <.LVL134>:
-80022f86:	5aa70713          	add	a4,a4,1450 # 55aa <__ILM_segment_used_end__+0x91c>
+80022f86:	5aa70713          	add	a4,a4,1450 # 55aa <__ILM_segment_used_end__+0x91a>
 
 80022f8a <.LVL135>:
         ptr->REF_PROT = unlock_password;
@@ -58818,7 +58817,7 @@ Disassembly of section .text.mcan_set_filter_element:
 80023118:	00f66663          	bltu	a2,a5,80023124 <.L156>
             status = status_mcan_filter_index_out_of_range;
 8002311c:	6519                	lui	a0,0x6
-8002311e:	59050513          	add	a0,a0,1424 # 6590 <__ILM_segment_used_end__+0x1902>
+8002311e:	59050513          	add	a0,a0,1424 # 6590 <__ILM_segment_used_end__+0x1900>
 80023122:	8082                	ret
 
 80023124 <.L156>:
@@ -58897,7 +58896,7 @@ Disassembly of section .text.mcan_set_filter_element:
 8002317a <.LVL203>:
             status = status_mcan_filter_index_out_of_range;
 8002317a:	6519                	lui	a0,0x6
-8002317c:	59050513          	add	a0,a0,1424 # 6590 <__ILM_segment_used_end__+0x1902>
+8002317c:	59050513          	add	a0,a0,1424 # 6590 <__ILM_segment_used_end__+0x1900>
             size_max = MCAN_XIDFC_LSE_GET(ptr->XIDFC);
 80023180:	83c1                	srl	a5,a5,0x10
 
@@ -59154,7 +59153,7 @@ Disassembly of section .text.mcan_init:
 
 80023286 <.LVL276>:
                     status = status_mcan_invalid_bit_timing;
-80023286:	59e90913          	add	s2,s2,1438 # 659e <__ILM_segment_used_end__+0x1910>
+80023286:	59e90913          	add	s2,s2,1438 # 659e <__ILM_segment_used_end__+0x190e>
                 if (!param_valid) {
 8002328a:	dd5d                	beqz	a0,80023248 <.L267>
                 param_valid = is_mcan_bit_timing_param_valid(mcan_bit_timing_canfd_data, &config->canfd_timing, config->enable_tdc);
@@ -59542,7 +59541,7 @@ Disassembly of section .text.mcan_init:
 
 8002348e <.LVL314>:
                     status = status_mcan_invalid_bit_timing;
-8002348e:	59e90913          	add	s2,s2,1438 # 659e <__ILM_segment_used_end__+0x1910>
+8002348e:	59e90913          	add	s2,s2,1438 # 659e <__ILM_segment_used_end__+0x190e>
                 if (!param_valid) {
 80023492:	da050be3          	beqz	a0,80023248 <.L267>
 
@@ -59907,7 +59906,7 @@ Disassembly of section .text.mcan_write_txfifo:
 80023678:	c509                	beqz	a0,80023682 <.L319>
             status = status_mcan_txfifo_full;
 8002367a:	6519                	lui	a0,0x6
-8002367c:	59450513          	add	a0,a0,1428 # 6594 <__ILM_segment_used_end__+0x1906>
+8002367c:	59450513          	add	a0,a0,1428 # 6594 <__ILM_segment_used_end__+0x1904>
 
 80023680 <.LVL396>:
 }
@@ -60123,7 +60122,7 @@ Disassembly of section .text.mcan_read_rxfifo:
 8002373c <.LBB808>:
                 status = status_mcan_rxfifo_empty;
 8002373c:	6519                	lui	a0,0x6
-8002373e:	59150513          	add	a0,a0,1425 # 6591 <__ILM_segment_used_end__+0x1903>
+8002373e:	59150513          	add	a0,a0,1425 # 6591 <__ILM_segment_used_end__+0x1901>
 
 80023742 <.LBB813>:
             if (MCAN_RXF1S_F1FL_GET(rxf1s) == 0) {
@@ -60273,7 +60272,7 @@ Disassembly of section .text.mcan_read_rxfifo:
 800237d0 <.LVL482>:
                 status = status_mcan_rxfifo_empty;
 800237d0:	6519                	lui	a0,0x6
-800237d2:	59150513          	add	a0,a0,1425 # 6591 <__ILM_segment_used_end__+0x1903>
+800237d2:	59150513          	add	a0,a0,1425 # 6591 <__ILM_segment_used_end__+0x1901>
             if (MCAN_RXF0S_F0FL_GET(rxf0s) == 0) {
 800237d6:	07f87793          	and	a5,a6,127
 800237da:	dbe5                	beqz	a5,800237ca <.L341>
@@ -61447,7 +61446,7 @@ Disassembly of section .text.drv_can_init:
 80023d7a:	892e                	mv	s2,a1
 80023d7c:	89b2                	mv	s3,a2
     can_ready = false;
-80023d7e:	400a0323          	sb	zero,1030(s4) # 1216406 <can_ready>
+80023d7e:	400a0523          	sb	zero,1034(s4) # 121640a <can_ready>
     board_init_can(base);
 80023d82:	912f00ef          	jal	80013e94 <board_init_can>
 
@@ -61483,7 +61482,7 @@ Disassembly of section .text.drv_can_init:
 80023db8:	671d                	lui	a4,0x7
 80023dba:	0fe006b7          	lui	a3,0xfe00
 80023dbe:	96be                	add	a3,a3,a5
-80023dc0:	60070713          	add	a4,a4,1536 # 7600 <__ILM_segment_used_end__+0x2972>
+80023dc0:	60070713          	add	a4,a4,1536 # 7600 <__ILM_segment_used_end__+0x2970>
 80023dc4:	08d77763          	bgeu	a4,a3,80023e52 <.L23>
 
 80023dc8 <.L21>:
@@ -61516,7 +61515,7 @@ Disassembly of section .text.drv_can_init:
 80023de2:	671d                	lui	a4,0x7
 80023de4:	0fe006b7          	lui	a3,0xfe00
 80023de8:	96be                	add	a3,a3,a5
-80023dea:	60070713          	add	a4,a4,1536 # 7600 <__ILM_segment_used_end__+0x2972>
+80023dea:	60070713          	add	a4,a4,1536 # 7600 <__ILM_segment_used_end__+0x2970>
 80023dee:	fcd76de3          	bltu	a4,a3,80023dc8 <.L21>
 80023df2:	dad6                	sw	s5,116(sp)
     mcan_soc_msg_buf_attr[instance].ram_size = attr->ram_size;
@@ -61575,13 +61574,13 @@ Disassembly of section .text.drv_can_init:
 
 80023e3c <.LVL18>:
     fd_enabled = config.enable_canfd;
-80023e3c:	3ee78aa3          	sb	a4,1013(a5) # 12163f5 <fd_enabled>
+80023e3c:	3ee78ca3          	sb	a4,1017(a5) # 12163f9 <fd_enabled>
     can_ready = true;
 80023e40:	4785                	li	a5,1
     return true;
 80023e42:	5ad6                	lw	s5,116(sp)
     can_ready = true;
-80023e44:	40fa0323          	sb	a5,1030(s4)
+80023e44:	40fa0523          	sb	a5,1034(s4)
     return true;
 80023e48:	4505                	li	a0,1
 80023e4a:	b749                	j	80023dcc <.L13>
@@ -61657,7 +61656,7 @@ Disassembly of section .text.can_send_frame_ex:
 80023e9c <can_send_frame_ex>:
     if (!can_ready || id_type > CAN_EXTENDED_ID ||
 80023e9c:	012168b7          	lui	a7,0x1216
-80023ea0:	4068c883          	lbu	a7,1030(a7) # 1216406 <can_ready>
+80023ea0:	40a8c883          	lbu	a7,1034(a7) # 121640a <can_ready>
 80023ea4:	06088363          	beqz	a7,80023f0a <.L79>
 {
 80023ea8:	7119                	add	sp,sp,-128
@@ -61696,7 +61695,7 @@ Disassembly of section .text.can_send_frame_ex:
 80023eda:	0297ce63          	blt	a5,s1,80023f16 <.L84>
         len > (fd ? CAN_MAX_FRAME_BYTES : 8) || (fd && (!fd_enabled || remote)) ||
 80023ede:	012167b7          	lui	a5,0x1216
-80023ee2:	3f57c883          	lbu	a7,1013(a5) # 12163f5 <fd_enabled>
+80023ee2:	3f97c883          	lbu	a7,1017(a5) # 12163f9 <fd_enabled>
 80023ee6:	02088863          	beqz	a7,80023f16 <.L84>
         return false;
 80023eea:	4881                	li	a7,0
@@ -61921,7 +61920,7 @@ Disassembly of section .text.motor_can_tec:
 80023ff2 <motor_can_tec>:
     return can_ready ? MCAN_ECR_TEC_GET(BOARD_APP_CAN_BASE->ECR) : 0;
 80023ff2:	012167b7          	lui	a5,0x1216
-80023ff6:	4067c783          	lbu	a5,1030(a5) # 1216406 <can_ready>
+80023ff6:	40a7c783          	lbu	a5,1034(a5) # 121640a <can_ready>
 80023ffa:	4501                	li	a0,0
 80023ffc:	c791                	beqz	a5,80024008 <.L90>
 80023ffe:	f03007b7          	lui	a5,0xf0300
@@ -61942,7 +61941,7 @@ int user_pin_init(void)
     /* Preload CAL_EN before enabling PC08, including during ADC zeroing. */
     gpio_write_pin(CAL0_GPIO, CAL0_PORT, CAL0_PIN, cal_en != 0);
 8002400a:	012167b7          	lui	a5,0x1216
-8002400e:	4207a783          	lw	a5,1056(a5) # 1216420 <cal_en>
+8002400e:	3c47a783          	lw	a5,964(a5) # 12163c4 <cal_en>
 
 80024012 <.LBB18>:
     if (high) {
@@ -62975,7 +62974,7 @@ Disassembly of section .text.clock_set_source_divider:
 80024592:	6415                	lui	s0,0x5
 
 80024594 <.LVL200>:
-80024594:	5f340413          	add	s0,s0,1523 # 55f3 <__ILM_segment_used_end__+0x965>
+80024594:	5f340413          	add	s0,s0,1523 # 55f3 <__ILM_segment_used_end__+0x963>
 
 80024598 <.L125>:
 }
@@ -62994,7 +62993,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245ae:	6415                	lui	s0,0x5
 
 800245b0 <.LVL203>:
-800245b0:	5f040413          	add	s0,s0,1520 # 55f0 <__ILM_segment_used_end__+0x962>
+800245b0:	5f040413          	add	s0,s0,1520 # 55f0 <__ILM_segment_used_end__+0x960>
 
 800245b4 <.LVL204>:
     return status;
@@ -63005,7 +63004,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245b6:	6415                	lui	s0,0x5
 
 800245b8 <.LVL206>:
-800245b8:	5f440413          	add	s0,s0,1524 # 55f4 <__ILM_segment_used_end__+0x966>
+800245b8:	5f440413          	add	s0,s0,1524 # 55f4 <__ILM_segment_used_end__+0x964>
         break;
 800245bc:	bff1                	j	80024598 <.L125>
 
@@ -63014,7 +63013,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245be:	6415                	lui	s0,0x5
 
 800245c0 <.LVL208>:
-800245c0:	5f540413          	add	s0,s0,1525 # 55f5 <__ILM_segment_used_end__+0x967>
+800245c0:	5f540413          	add	s0,s0,1525 # 55f5 <__ILM_segment_used_end__+0x965>
         break;
 800245c4:	bfd1                	j	80024598 <.L125>
 
@@ -63023,7 +63022,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245c6:	6415                	lui	s0,0x5
 
 800245c8 <.LVL210>:
-800245c8:	5f640413          	add	s0,s0,1526 # 55f6 <__ILM_segment_used_end__+0x968>
+800245c8:	5f640413          	add	s0,s0,1526 # 55f6 <__ILM_segment_used_end__+0x966>
         break;
 800245cc:	b7f1                	j	80024598 <.L125>
 
@@ -63032,7 +63031,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245ce:	6415                	lui	s0,0x5
 
 800245d0 <.LVL212>:
-800245d0:	5f740413          	add	s0,s0,1527 # 55f7 <__ILM_segment_used_end__+0x969>
+800245d0:	5f740413          	add	s0,s0,1527 # 55f7 <__ILM_segment_used_end__+0x967>
         break;
 800245d4:	b7d1                	j	80024598 <.L125>
 
@@ -63041,7 +63040,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245d6:	6415                	lui	s0,0x5
 
 800245d8 <.LVL214>:
-800245d8:	5f840413          	add	s0,s0,1528 # 55f8 <__ILM_segment_used_end__+0x96a>
+800245d8:	5f840413          	add	s0,s0,1528 # 55f8 <__ILM_segment_used_end__+0x968>
         break;
 800245dc:	bf75                	j	80024598 <.L125>
 
@@ -63050,7 +63049,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245de:	6415                	lui	s0,0x5
 
 800245e0 <.LVL216>:
-800245e0:	5f940413          	add	s0,s0,1529 # 55f9 <__ILM_segment_used_end__+0x96b>
+800245e0:	5f940413          	add	s0,s0,1529 # 55f9 <__ILM_segment_used_end__+0x969>
         break;
 800245e4:	bf55                	j	80024598 <.L125>
 
@@ -63059,7 +63058,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245e6:	6415                	lui	s0,0x5
 
 800245e8 <.LVL218>:
-800245e8:	5fa40413          	add	s0,s0,1530 # 55fa <__ILM_segment_used_end__+0x96c>
+800245e8:	5fa40413          	add	s0,s0,1530 # 55fa <__ILM_segment_used_end__+0x96a>
         break;
 800245ec:	b775                	j	80024598 <.L125>
 
@@ -63068,7 +63067,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245ee:	6415                	lui	s0,0x5
 
 800245f0 <.LVL220>:
-800245f0:	5fb40413          	add	s0,s0,1531 # 55fb <__ILM_segment_used_end__+0x96d>
+800245f0:	5fb40413          	add	s0,s0,1531 # 55fb <__ILM_segment_used_end__+0x96b>
 800245f4:	b755                	j	80024598 <.L125>
 
 800245f6 <.L126>:
@@ -63076,7 +63075,7 @@ Disassembly of section .text.clock_set_source_divider:
 800245f6:	6415                	lui	s0,0x5
 
 800245f8 <.LVL222>:
-800245f8:	5f140413          	add	s0,s0,1521 # 55f1 <__ILM_segment_used_end__+0x963>
+800245f8:	5f140413          	add	s0,s0,1521 # 55f1 <__ILM_segment_used_end__+0x961>
         break;
 800245fc:	bf71                	j	80024598 <.L125>
 
@@ -63691,7 +63690,7 @@ Disassembly of section .text.libc.__SEGGER_RTL_puts_no_nl:
 8002498c:	1101                	add	sp,sp,-32
 8002498e:	012167b7          	lui	a5,0x1216
 80024992:	cc22                	sw	s0,24(sp)
-80024994:	4087a403          	lw	s0,1032(a5) # 1216408 <stdout>
+80024994:	40c7a403          	lw	s0,1036(a5) # 121640c <stdout>
 80024998:	ce06                	sw	ra,28(sp)
 8002499a:	c62a                	sw	a0,12(sp)
 8002499c:	2b41                	jal	80024f2c <strlen>
@@ -64510,7 +64509,7 @@ Disassembly of section .text.libc.__SEGGER_RTL_current_locale:
 
 80025018 <__SEGGER_RTL_current_locale>:
 80025018:	012167b7          	lui	a5,0x1216
-8002501c:	3d87a503          	lw	a0,984(a5) # 12163d8 <__SEGGER_RTL_locale_ptr>
+8002501c:	3dc7a503          	lw	a0,988(a5) # 12163dc <__SEGGER_RTL_locale_ptr>
 80025020:	e509                	bnez	a0,8002502a <.L155>
 80025022:	01200537          	lui	a0,0x1200
 80025026:	00050513          	mv	a0,a0
@@ -64539,37 +64538,37 @@ Disassembly of section .text.libc.__SEGGER_RTL_isctype:
 
 Disassembly of section .segger.init.__SEGGER_init_zero:
 
-80029db0 <__SEGGER_init_zero>:
-80029db0:	4008                	lw	a0,0(s0)
-80029db2:	404c                	lw	a1,4(s0)
-80029db4:	0421                	add	s0,s0,8
-80029db6:	c591                	beqz	a1,80029dc2 <.L__SEGGER_init_zero_Done>
+80029dac <__SEGGER_init_zero>:
+80029dac:	4008                	lw	a0,0(s0)
+80029dae:	404c                	lw	a1,4(s0)
+80029db0:	0421                	add	s0,s0,8
+80029db2:	c591                	beqz	a1,80029dbe <.L__SEGGER_init_zero_Done>
 
-80029db8 <.L__SEGGER_init_zero_Loop>:
-80029db8:	00050023          	sb	zero,0(a0) # 1200000 <__RAL_global_locale>
-80029dbc:	0505                	add	a0,a0,1
-80029dbe:	15fd                	add	a1,a1,-1
-80029dc0:	fde5                	bnez	a1,80029db8 <.L__SEGGER_init_zero_Loop>
+80029db4 <.L__SEGGER_init_zero_Loop>:
+80029db4:	00050023          	sb	zero,0(a0) # 1200000 <__RAL_global_locale>
+80029db8:	0505                	add	a0,a0,1
+80029dba:	15fd                	add	a1,a1,-1
+80029dbc:	fde5                	bnez	a1,80029db4 <.L__SEGGER_init_zero_Loop>
 
-80029dc2 <.L__SEGGER_init_zero_Done>:
-80029dc2:	8082                	ret
+80029dbe <.L__SEGGER_init_zero_Done>:
+80029dbe:	8082                	ret
 
 Disassembly of section .segger.init.__SEGGER_init_copy:
 
-80029dc4 <__SEGGER_init_copy>:
-80029dc4:	4008                	lw	a0,0(s0)
-80029dc6:	404c                	lw	a1,4(s0)
-80029dc8:	4410                	lw	a2,8(s0)
-80029dca:	0431                	add	s0,s0,12
-80029dcc:	ca09                	beqz	a2,80029dde <.L__SEGGER_init_copy_Done>
+80029dc0 <__SEGGER_init_copy>:
+80029dc0:	4008                	lw	a0,0(s0)
+80029dc2:	404c                	lw	a1,4(s0)
+80029dc4:	4410                	lw	a2,8(s0)
+80029dc6:	0431                	add	s0,s0,12
+80029dc8:	ca09                	beqz	a2,80029dda <.L__SEGGER_init_copy_Done>
 
-80029dce <.L__SEGGER_init_copy_Loop>:
-80029dce:	00058683          	lb	a3,0(a1)
-80029dd2:	00d50023          	sb	a3,0(a0)
-80029dd6:	0505                	add	a0,a0,1
-80029dd8:	0585                	add	a1,a1,1
-80029dda:	167d                	add	a2,a2,-1
-80029ddc:	fa6d                	bnez	a2,80029dce <.L__SEGGER_init_copy_Loop>
+80029dca <.L__SEGGER_init_copy_Loop>:
+80029dca:	00058683          	lb	a3,0(a1)
+80029dce:	00d50023          	sb	a3,0(a0)
+80029dd2:	0505                	add	a0,a0,1
+80029dd4:	0585                	add	a1,a1,1
+80029dd6:	167d                	add	a2,a2,-1
+80029dd8:	fa6d                	bnez	a2,80029dca <.L__SEGGER_init_copy_Loop>
 
-80029dde <.L__SEGGER_init_copy_Done>:
-80029dde:	8082                	ret
+80029dda <.L__SEGGER_init_copy_Done>:
+80029dda:	8082                	ret
