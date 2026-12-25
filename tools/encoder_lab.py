@@ -12,8 +12,8 @@ from tkinter import ttk, filedialog
 import numpy as np
 import xlsxwriter
 
-from current_lab import (PANEL, BG, TEAL, BLUE, GOLD, INK, MUTED, FONT,
-                         uart_port, dump_scope, sample_rate)
+from bench_theme import PANEL, BG, TEAL, BLUE, GOLD, INK, MUTED, GRID, SUBTLE
+from current_lab import FONT, uart_port, dump_scope, sample_rate
 
 BASE = {"scope.wave", "scope.decim", "action.scope_start", "action.scope_stop",
         "telemetry.scope_state", "telemetry.velocity_motor"}
@@ -247,7 +247,7 @@ class EncoderPage:
         self.metrics(["—"]*4)
         tk.Label(body,textvariable=self.note,wraplength=520,bg=PANEL,fg=MUTED,justify="left",
                  font=(FONT,9)).pack(side="bottom",anchor="w",padx=12,pady=6)
-        self.canvas=tk.Canvas(body,bg=BG,highlightthickness=0)
+        self.canvas=tk.Canvas(body,bg=SUBTLE,highlightthickness=0)
         self.canvas.pack(fill="both",expand=True,padx=12,pady=(7,0))
         self.canvas.bind("<Configure>",lambda e:self.draw())
         self.controls()
@@ -349,7 +349,7 @@ class EncoderPage:
             def y(v):
                 return bottom-(v-low)/(high-low)*(bottom-top)
             for v in (low,(low+high)/2,high):
-                c.create_line(left,y(v),right,y(v),fill="#33455d")
+                c.create_line(left,y(v),right,y(v),fill=GRID)
                 label(left-5,y(v),f"{v:.3f}",anchor="e")
             if bars:
                 step=(right-left)/len(data)
@@ -362,7 +362,7 @@ class EncoderPage:
             else:
                 for j in range(5):
                     x=left+(right-left)*j/4
-                    c.create_line(x,top,x,bottom,fill="#243247")
+                    c.create_line(x,top,x,bottom,fill=GRID)
                     label(x,bottom+11,f"{axis[-1]*j/4:.1f}",anchor="center")
                 for col,color in enumerate((TEAL,BLUE)):
                     c.create_line(*[(left+(right-left)*i/(len(data)-1),y(v)) for i,v in enumerate(data[:,col])],

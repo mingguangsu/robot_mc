@@ -12,6 +12,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 import xlsxwriter
+from bench_theme import (ACTIVE, BASELINE, BG, BLUE, GOLD, GRID, INK,
+                         MUTED, PANEL, SELECTED, SUBTLE, TEAL)
 
 MODES = {4:"零电流", 1:"阶跃响应", 2:"扫频分析", 5:"转速联测"}
 REQUIRED = {"scope.read_index", "scope.wave", "scope.axis", "scope.decim", "scope.amp",
@@ -443,8 +445,6 @@ def export(path, result):
         tmp.unlink(missing_ok=True)
 
 
-PANEL, BG, INK, MUTED = "#161f2d","#0d131d","#edf3ff","#a9b8ce"
-TEAL, BLUE, GOLD = "#5ce5c1","#9fb5ff","#ffc784"
 FONT = "Microsoft YaHei UI"
 HELP = {
     4:"停机后测试。保持 Id、Iq 给定为零，记录电流反馈与电压指令。先观察噪声，再做阶跃。",
@@ -471,8 +471,8 @@ class LabPage:
         self.selector = []
         for i,(key,name) in enumerate(MODES.items(),1):
             btn = tk.Radiobutton(top,text=f"0{i}   {name}",value=key,variable=self.mode,
-                    command=self.change,indicatoron=False,bg=PANEL,fg=INK,selectcolor="#334974",
-                    activebackground="#25354c",activeforeground=TEAL,bd=0,pady=7,font=(FONT,10,"bold"))
+                    command=self.change,indicatoron=False,bg=PANEL,fg=INK,selectcolor=SELECTED,
+                    activebackground=ACTIVE,activeforeground=TEAL,bd=0,pady=7,font=(FONT,10,"bold"))
             btn.pack(side="left",fill="x",expand=True,padx=(0,4))
             self.selector.append(btn)
         side = tk.Frame(frame,bg=PANEL,width=278)
@@ -500,12 +500,12 @@ class LabPage:
         self.tiles = []
         for i in range(4):
             self.cards.columnconfigure(i,weight=1,uniform="card")
-            tile = tk.Label(self.cards,text="—",font=(FONT,10,"bold"),bg="#101824",fg=INK,pady=6,height=2)
+            tile = tk.Label(self.cards,text="—",font=(FONT,10,"bold"),bg=SUBTLE,fg=INK,pady=6,height=2)
             tile.grid(row=0,column=i,sticky="ew",padx=2)
             self.tiles.append(tile)
         self.note = ttk.Label(body,foreground=MUTED,wraplength=500,font=(FONT,9))
         self.note.pack(side="bottom",fill="x",padx=14,pady=7)
-        self.canvas = tk.Canvas(body,bg=BG,highlightthickness=0)
+        self.canvas = tk.Canvas(body,bg=SUBTLE,highlightthickness=0)
         self.canvas.pack(fill="both",expand=True,padx=12,pady=(8,0))
         self.canvas.bind("<Configure>",lambda e:self.plot())
         self.change()
@@ -689,10 +689,10 @@ class LabPage:
             label(right,top-16,"Hz" if wave==2 else "ms",anchor="e")
             for k in range(5):
                 xx = left+(right-left)*k/4
-                c.create_line(xx,top,xx,bottom,fill="#243247")
+                c.create_line(xx,top,xx,bottom,fill=GRID)
             for k in range(3):
                 yy = top+(bottom-top)*k/2
-                c.create_line(left,yy,right,yy,fill="#243247")
+                c.create_line(left,yy,right,yy,fill=GRID)
             if not rows:
                 label((left+right)/2,(top+bottom)/2,"未返回波形" if self.result else "等待采集",anchor="center")
                 continue
@@ -717,7 +717,7 @@ class LabPage:
                 label(left-6,py(v),f"{v:.4g}",anchor="e")
             base = -180 if wave==2 and panel else 0
             if lo<base<hi:
-                c.create_line(left,py(base),right,py(base),fill="#6881a3",dash=(3,3))
+                c.create_line(left,py(base),right,py(base),fill=BASELINE,dash=(3,3))
             for j,col in enumerate(cols):
                 pts = [(px(r[0]),py(r[col])) for r in rows]
                 color = (TEAL,BLUE,GOLD)[j]

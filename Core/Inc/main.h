@@ -52,9 +52,9 @@ extern "C" {
  * CYBERBEAST 的 QUERY_DEVICE_INFO、启动横幅、legacy CAN 的版本变量都由它派生，
  * 不再单独维护一个 float 版本号（旧的 VERSION_NUM / system.version 已删除）。
  * 发版时只改这里 + docs/README.md 的版本矩阵 + 发布说明。 */
-#define FW_VERSION_MAJOR		  1
-#define FW_VERSION_MINOR		  1
-#define FW_VERSION_REVISION		5
+#define FW_VERSION_MAJOR		  0
+#define FW_VERSION_MINOR		  0
+#define FW_VERSION_REVISION		1
 /* 1 = 非正式发布（带 -dirty / -pre 后缀的构建）；正式版必须为 0。
  * 对应 ODrive 的 fw_version_unreleased，由 system.fw_version_unreleased 上报。 */
 #define FW_VERSION_UNRELEASED	1

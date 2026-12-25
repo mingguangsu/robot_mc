@@ -17,6 +17,8 @@ from tempfile import NamedTemporaryFile
 from tkinter import filedialog, messagebox, ttk
 
 import xlsxwriter
+from bench_theme import (ACTIVE, BASELINE, BG, BLUE, BORDER, GRID, INK, MUTED,
+                         PANEL, RED, SELECTED, SUBTLE, TEAL, TRACE_FILL)
 from hongqi_logo import HONGQI_PNG
 from encoder_lab import EncoderPage, capture_encoder
 from current_lab import LabPage, run_lab, sample_rate
@@ -768,11 +770,6 @@ class LinkWorker(threading.Thread):
             self.disconnect()
 
 
-BG, PANEL, INK, MUTED = "#0d131d", "#161f2d", "#edf3ff", "#a9b8ce"
-NAV, CYAN, BLUE, RED = "#121a27", "#5ce5c1", "#9fb5ff", "#ff879a"
-BORDER, SUBTLE = "#303e53", "#101824"
-ACTIVE, SELECTED, ACTION_INK = "#25354c", "#334974", "#101827"
-GRID, BASELINE, TRACE_FILL = "#243247", "#4b617b", "#163730"
 UI_FONT = "Microsoft YaHei UI"
 
 
@@ -821,8 +818,8 @@ class BenchApp:
         style.configure("Compact.TButton", padding=(8, 3))
         style.map("TButton", background=[("disabled", BG), ("active", ACTIVE)],
                   foreground=[("disabled", MUTED)])
-        for name, color, hover in (("Stop", RED, "#ffabba"), ("Run", BLUE, "#bec7ff")):
-            style.configure(f"{name}.TButton", background=color, foreground=ACTION_INK,
+        for name, color, hover in (("Stop", RED, "#A81B33"), ("Run", BLUE, "#1747A9")):
+            style.configure(f"{name}.TButton", background=color, foreground=PANEL,
                             bordercolor=color, lightcolor=color, darkcolor=color)
             style.map(f"{name}.TButton",
                       background=[("disabled", BG), ("pressed", hover), ("active", hover)],
@@ -859,9 +856,9 @@ class BenchApp:
         style.map("Treeview", background=[("selected", SELECTED)],
                   foreground=[("selected", INK)])
         style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 9))
-        style.configure("TNotebook.Tab", padding=(18, 8), background=NAV, foreground=MUTED)
-        style.map("TNotebook.Tab", background=[("selected", SELECTED), ("active", ACTIVE)],
-                  foreground=[("selected", INK)])
+        style.configure("TNotebook.Tab", padding=(18, 8), background=PANEL, foreground=MUTED)
+        style.map("TNotebook.Tab", background=[("selected", BLUE), ("active", ACTIVE)],
+                  foreground=[("selected", PANEL)])
 
     @staticmethod
     def card(parent, **kwargs):
@@ -870,21 +867,21 @@ class BenchApp:
 
     def set_state(self, text, tone="idle"):
         self.state_text.set(text)
-        bg, fg = {"idle": (ACTIVE, "#d0dbed"), "ready": ("#173a38", CYAN),
-                  "fault": ("#462637", RED)}[tone]
+        bg, fg = {"idle": (ACTIVE, MUTED), "ready": ("#D9F5EC", TEAL),
+                  "fault": ("#FFE4E8", RED)}[tone]
         self.state_label.configure(bg=bg, fg=fg)
 
     def build(self, port):
-        head = tk.Frame(self.root, bg=NAV, padx=22, pady=16)
+        head = tk.Frame(self.root, bg=PANEL, padx=22, pady=16)
         head.pack(fill="x")
         self.brand_logo = tk.PhotoImage(master=self.root, data=HONGQI_PNG)
-        tk.Label(head, image=self.brand_logo, bg=NAV, bd=0, highlightthickness=0).pack(side="left")
+        tk.Label(head, image=self.brand_logo, bg=PANEL, bd=0, highlightthickness=0).pack(side="left")
         self.state_text = tk.StringVar(value="未连接")
         self.state_label = tk.Label(head, textvariable=self.state_text, padx=11, pady=5,
                                     font=(UI_FONT, 10, "bold"))
         self.state_label.pack(side="right")
         self.firmware_version = tk.StringVar(value="固件版本 —")
-        tk.Label(head, textvariable=self.firmware_version, bg=NAV, fg=MUTED,
+        tk.Label(head, textvariable=self.firmware_version, bg=PANEL, fg=MUTED,
                  font=(UI_FONT, 10), padx=12).pack(side="right")
         self.set_state("未连接")
 
@@ -945,11 +942,11 @@ class BenchApp:
 
         self.status = tk.StringVar(value="连接到已标定的控制器后可使能运动。")
         self.refresh_uart_ports()
-        footer = tk.Frame(self.root, bg=NAV)
+        footer = tk.Frame(self.root, bg=PANEL)
         footer.pack(fill="x")
         ttk.Separator(footer).pack(fill="x")
         tk.Label(footer, textvariable=self.status, anchor="w", padx=20, pady=7,
-                 bg=NAV, fg=MUTED, font=(UI_FONT, 9)).pack(fill="x")
+                 bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(fill="x")
         self.set_buttons(False)
 
     def add_button(self, parent, text, command, side="left", style=None):
@@ -964,8 +961,8 @@ class BenchApp:
         tiles.pack(fill="x", pady=(0, 12))
         self.metrics = {}
         readouts = (
-            ("speed", "输出轴 RPM", CYAN), ("motor_speed", "电机轴 RPM", CYAN), ("position", "当前位置 °", CYAN),
-            ("torque", "估算转矩 N·m", INK), ("iq", "Iq / A", CYAN),
+            ("speed", "输出轴 RPM", TEAL), ("motor_speed", "电机轴 RPM", TEAL), ("position", "当前位置 °", TEAL),
+            ("torque", "估算转矩 N·m", INK), ("iq", "Iq / A", TEAL),
             ("id", "Id / A", BLUE), ("bus", "母线电压 V", INK),
             *((path, f"{title} °C", INK) for path, title in TEMPERATURE_METRICS),
             ("fault", "故障位", INK),
@@ -1564,11 +1561,11 @@ class BenchApp:
         now = self.history[-1][0] if self.history else 0.0
         rows = [row for row in self.history if now - row[0] <= 8.0]
         title, _, _, _, actual_label, target_label = MOTION_PLOTS[self.plot_mode]
-        plots = [(title, ((1, CYAN, actual_label), (2, BLUE, target_label)))]
+        plots = [(title, ((1, TEAL, actual_label), (2, BLUE, target_label)))]
         if self.plot_mode == MODES[0]:
-            plots.append(("电机轴转速（RPM）", ((5, CYAN, "实测"),)))
-        plots.append(("双轴电流（A）", ((3, CYAN, "Iq"), (4, BLUE, "Id"))))
-        plots.append(("母线电压（V）", ((6, CYAN, "实测"),)))
+            plots.append(("电机轴转速（RPM）", ((5, TEAL, "实测"),)))
+        plots.append(("双轴电流（A）", ((3, TEAL, "Iq"), (4, BLUE, "Id"))))
+        plots.append(("母线电压（V）", ((6, TEAL, "实测"),)))
         box_height = height / len(plots)
         for section, (title, columns) in enumerate(plots):
             x0, x1 = 72, width - 17
@@ -1592,7 +1589,7 @@ class BenchApp:
             midpoint = (min(values) + max(values)) / 2 if auto_center and values else 0.0
             peak = max((abs(value - midpoint) for value in values), default=0.0)
             scale = max(0.5 if position_plot or voltage_plot else 1.0, peak * 1.10)
-            plot_background = c.create_rectangle(x0, y0, x1, y1, fill=BG, outline="")
+            plot_background = c.create_rectangle(x0, y0, x1, y1, fill=SUBTLE, outline="")
             mid_y = (y0 + y1) / 2
             for seconds in (8, 6, 4, 2, 0):
                 x = x1 - seconds * (x1 - x0) / 8
