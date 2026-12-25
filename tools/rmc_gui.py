@@ -17,6 +17,7 @@ from tempfile import NamedTemporaryFile
 from tkinter import filedialog, messagebox, ttk
 
 import xlsxwriter
+from hongqi_logo import HONGQI_PNG
 from encoder_lab import EncoderPage, capture_encoder
 from current_lab import LabPage, run_lab, sample_rate
 from serial.tools import list_ports
@@ -802,7 +803,7 @@ class BenchApp:
         self.connected = False
         self.tune_supported = False
         self.buttons = []
-        self.root.title("旗新动力 电机台架")
+        self.root.title("红旗")
         self.root.geometry("1180x790")
         self.root.minsize(840, 700)
         self.root.configure(bg=BG)
@@ -876,12 +877,8 @@ class BenchApp:
     def build(self, port):
         head = tk.Frame(self.root, bg=NAV, padx=22, pady=16)
         head.pack(fill="x")
-        branding = tk.Frame(head, bg=NAV)
-        branding.pack(side="left")
-        tk.Label(branding, text="旗新动力", bg=NAV, fg=BLUE, padx=0, pady=0,
-                 font=(UI_FONT, 9, "bold")).pack(anchor="w")
-        tk.Label(branding, text="电机台架", bg=NAV, fg=INK, padx=0, pady=0,
-                 font=(UI_FONT, 19, "bold")).pack(anchor="w")
+        self.brand_logo = tk.PhotoImage(master=self.root, data=HONGQI_PNG)
+        tk.Label(head, image=self.brand_logo, bg=NAV, bd=0, highlightthickness=0).pack(side="left")
         self.state_text = tk.StringVar(value="未连接")
         self.state_label = tk.Label(head, textvariable=self.state_text, padx=11, pady=5,
                                     font=(UI_FONT, 10, "bold"))
