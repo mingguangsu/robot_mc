@@ -101,9 +101,9 @@ void AdcFocIsr(void)
     ISR_TIMING_MARK(ISR_SEG_FSM);
 #if VOFA_ENABLE
     /* analog_sample swaps logical A/B. Report physical U, V, W. */
-printdata(controller.i_q_des,
-          controller.i_q,
-          controller.i_d);
+printdata(controller.i_a,
+          controller.i_b,
+          controller.i_c);
 #endif
     can_proto_tick();
     can_frame_t frame;
