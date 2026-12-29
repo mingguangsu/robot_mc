@@ -103,7 +103,7 @@ void AdcFocIsr(void)
     /* analog_sample swaps logical A/B. Report physical U, V, W. */
 printdata(controller.i_a,
           controller.i_b,
-          controller.i_c);
+          comm_encoder.velocity_fast);
 #endif
     can_proto_tick();
     can_frame_t frame;
