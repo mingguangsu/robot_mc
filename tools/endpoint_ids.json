@@ -1,5 +1,5 @@
 {
-  "next_id": 325,
+  "next_id": 326,
   "map": {
     "config.i_bw": 1,
     "config.i_max": 2,
@@ -318,6 +318,7 @@
     "telemetry.overload_state": 315,
     "telemetry.overload_h": 316,
     "telemetry.overload_cap": 317,
-    "action.erase_config": 323
+    "action.erase_config": 323,
+    "config.pos_deadband": 325
   }
 }
