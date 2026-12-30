@@ -27,7 +27,6 @@
  */
 
 #include "can.h"
-#include "motor_io.h"
 #include "can_cyberbeast.h"
 #include "can_cyberbeast_codec.h"
 #include "endpoint_defs.h"
@@ -521,13 +520,7 @@ static void cb_stop_motor(void)
 
 static void cb_reset_device(void)
 {
-    extern uint32_t _reboot_cookie;
-    (void)motor_irq_save();
-    /* 必须是普通复位：0xDEADBEEF 在 main.c 的 early_start_checks() 里是
-     * “进入 DFU bootloader”的 cookie（那是旧协议 0xFF 特殊命令的语义）。
-     * 42 表示正常启动，避免多一次复位。 */
-    _reboot_cookie = 42;
-    motor_reset();
+    state.reboot_pending = 1;
 }
 
 /* ---- 参数访问（SDO）--------------------------------------------------- */
