@@ -10,14 +10,11 @@
  */
 
 #include "can.h"
-#include "motor_io.h"
 #include "structs.h"
 #include "user_config.h"
 #include "math_ops.h"
 
 #include <string.h>
-
-extern uint32_t _reboot_cookie;
 
 static bool can_mit_is_for_me(const can_frame_t *f)
 {
@@ -69,9 +66,7 @@ static void can_mit_rx(const can_frame_t *f, bool from_bridge)
             } else if (special && (f->data[7] == 0xFE)) {
                 update_fsm(&state, ZERO_CMD);
             } else if (special && (f->data[7] == 0xFF)) {
-                (void)motor_irq_save();   // disable interrupts
-                _reboot_cookie = 0xDEADBEEF;
-                motor_reset();
+                state.dfu_pending = 1;
             } else {
                 unpack_cmd(f, controller.commands);           // Unpack commands
                 controller.timeout = 0;                       // Reset timeout counter
