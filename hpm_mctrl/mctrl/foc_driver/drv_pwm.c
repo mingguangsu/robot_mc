@@ -1,4 +1,5 @@
 #include "drv_pwm.h"
+#include "drv_pin.h"
 #include "phase_current_law.h"
 #include "hpm_qeiv2_drv.h"
 #include "hpm_gpio_drv.h"
@@ -56,7 +57,7 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
     pwmv2_shadow_register_unlock(ptr);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(0), PWM_RELOAD, 0, false);
     pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(16), 0, 0, false);
-    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 400, 0, false);  // FOC IRQ 800 PWM ticks after CMP16 triggers ADC and SPI.
+    pwmv2_set_shadow_val(ptr, PWMV2_SHADOW_INDEX(17), 1000, 0, false);  // FOC IRQ 1000 PWM ticks after CMP16 triggers ADC and SPI.
     pwmv2_shadow_register_lock(ptr);
 
     pwmv2_counter_select_data_offset_from_shadow_value(BOARD_PMSM0PWM, pwm_counter_0, PWMV2_SHADOW_INDEX(0));
@@ -74,6 +75,10 @@ void pwmv2_duty_init(PWMV2_Type *ptr)
     pwmv2_select_cmp_source(ptr, PWMV2_CMP_INDEX(16), cmp_value_from_shadow_val, PWMV2_SHADOW_INDEX(16));
     pwmv2_cmp_update_trig_time(ptr, PWMV2_CMP_INDEX(16), pwm_shadow_register_update_on_reload);
     pwmv2_set_trigout_cmp_index(ptr, pwm_channel_0, PWMV2_CMP_INDEX(16)); // trigger ADC
+#if ADC_TRIGGER_TRACE_PA28 == 4
+    /* TRGO1 sets at CMP17 and clears at reload. PA28 inverts it. */
+    pwmv2_set_trigout_cmp_index(ptr, pwm_channel_1, PWMV2_CMP_INDEX(17));
+#endif
     /* PWM DMA0/DMA1 both fire at CMP16 to launch SPI0/SPI1 encoder reads. */
     pwmv2_enable_dma_at_compare_point(ptr, 0, PWMV2_CMP_INDEX(16));
     pwmv2_enable_dma_at_compare_point(ptr, 1, PWMV2_CMP_INDEX(16));

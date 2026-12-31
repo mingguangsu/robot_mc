@@ -17,10 +17,12 @@ int user_pin_init(void)
     gpio_set_pin_output(LED1_GPIO, LED1_PORT, LED1_PIN);
     led1_off();
 
+#if !ADC_TRIGGER_TRACE_PA28
     /* LED2: PA28 */
     HPM_IOC->PAD[IOC_PAD_PA28].FUNC_CTL = IOC_PA28_FUNC_CTL_GPIO_A_28;
     gpio_set_pin_output(LED2_GPIO, LED2_PORT, LED2_PIN);
     led2_off();
+#endif
     return ret;
 }
 

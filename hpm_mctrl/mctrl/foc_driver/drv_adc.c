@@ -17,8 +17,7 @@
 #include "board.h"
 
 #include "drv_pwm.h"
-
-
+#include "drv_pin.h"
 
 ATTR_PLACE_AT_NONCACHEABLE_WITH_ALIGNMENT(ADC_SOC_DMA_ADDR_ALIGNMENT)
 volatile uint32_t adc_buff[3][BOARD_PMSM0_ADC_SEQ_DMA_SIZE_IN_4BYTES] = {0};  /* ADC2: U, ADC3: V then W */
@@ -173,6 +172,20 @@ void pmsm_adc_init(void)
     adc16_init_channel(BOARD_PMSM0_ADC_V_BASE, &w_cfg);
 
     init_trigger_mux(HPM_TRGM0_INPUT_SRC_PWM0_TRGO_0, TRGM_TRGOCFG_ADCX_PTRGI0A);
+#if ADC_TRIGGER_TRACE_PA28
+#if ADC_TRIGGER_TRACE_PA28 == 4
+    /* Mark reload to CMP17 on PA28. The ADC remains on TRGO0/CMP16. */
+    trgm_output_t marker = {0};
+    marker.input = HPM_TRGM0_INPUT_SRC_PWM0_TRGO_1;
+    marker.type = trgm_output_same_as_input;
+    marker.invert = true;
+    trgm_output_config(HPM_TRGM0, TRGM_TRGOCFG_TRGM_P_28, &marker);
+#else
+    init_trigger_mux(HPM_TRGM0_INPUT_SRC_PWM0_TRGO_0, TRGM_TRGOCFG_TRGM_P_28);
+#endif
+    trgm_enable_io_output(HPM_TRGM0, 1UL << 28);
+    HPM_IOC->PAD[IOC_PAD_PA28].FUNC_CTL = IOC_PA28_FUNC_CTL_TRGM_P_28;
+#endif
     uint8_t adc2_channels[] = {BOARD_PMSM0_ADC_CH_U};
     uint8_t adc3_channels[] = {BOARD_PMSM0_ADC_CH_V, BOARD_PMSM0_ADC_CH_W};
     init_trigger_cfg(BOARD_PMSM0_ADC_U_BASE, adc2_channels, 1);
