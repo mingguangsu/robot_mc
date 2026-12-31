@@ -102,8 +102,8 @@ void AdcFocIsr(void)
 #if VOFA_ENABLE
     /* analog_sample swaps logical A/B. Report physical U, V, W. */
 printdata(
-    controller.i_d,
-    controller.i_q,
+    controller.i_a,
+    controller.i_b,
     comm_encoder.velocity_fast
 );
 #endif

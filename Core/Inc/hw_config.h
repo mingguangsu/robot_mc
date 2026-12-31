@@ -53,7 +53,7 @@
  * 与 DTC_MAX = 0.9 的关系：满调制时最底下那一相的 duty 只剩 ~0.017（窗口 ~50 tick），
  * 判据必然介入；min-max 注入保证同一时刻最多只有一相贴近底部，所以"只补一相"够用。
  * 设为 0 等于关闭这条判据（三相一律用实测值，加注释说明原因）。 */
-#define I_SAMPLE_MIN_LOW_FRAC	0.15f
+#define I_SAMPLE_MIN_LOW_FRAC	0.32f
 /* 死区补偿不是编译期常量：强度/平滑宽度是 config.dt_comp / config.dt_comp_tol
  * （params.json），算法在 Core/Inc/dtc_comp.h。硬件死区 = tim.c 的 DeadTime = 20 tick，
  * 中心对齐一个周期 2*AR = 6000 tick ⇒ 20/6000 = 0.00333，这就是出厂默认值；
